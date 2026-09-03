@@ -142,7 +142,7 @@ async function requestUpstream(
   );
 
   try {
-    return await runtime.fetch(
+    const upstreamResponse = await runtime.fetch(
       new Request(upstreamUrl, {
         headers: {
           Accept: "application/json",
@@ -150,10 +150,21 @@ async function requestUpstream(
           "CF-Access-Client-Secret": config.serviceToken.clientSecret,
         },
         method: "GET",
-        redirect: "error",
+        redirect: "manual",
         signal: abortController.signal,
       }),
     );
+
+    if (isRedirectResponse(upstreamResponse)) {
+      logUpstreamRedirect(upstreamResponse, upstreamUrl);
+      return createErrorResponse(
+        502,
+        "UPSTREAM_UNAVAILABLE",
+        "트렌드 데이터를 일시적으로 불러올 수 없습니다.",
+      );
+    }
+
+    return upstreamResponse;
   } catch (error) {
     if (isTimeoutError(error, abortController.signal)) {
       return createErrorResponse(
@@ -189,6 +200,10 @@ function isTimeoutError(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || (error instanceof Error && error.name === "AbortError");
 }
 
+function isRedirectResponse(response: Response): boolean {
+  return response.status >= 300 && response.status < 400;
+}
+
 function logUpstreamRequestFailure(error: unknown, upstreamUrl: URL): void {
   const errorName = error instanceof Error ? error.name : "UnknownError";
   const errorMessage =
@@ -200,5 +215,12 @@ function logUpstreamRequestFailure(error: unknown, upstreamUrl: URL): void {
     errorMessage,
     errorName,
     upstreamHost: upstreamUrl.host,
+  });
+}
+
+function logUpstreamRedirect(response: Response, upstreamUrl: URL): void {
+  console.error("Apps in Toss BFF upstream request redirected", {
+    upstreamHost: upstreamUrl.host,
+    upstreamStatus: response.status,
   });
 }

@@ -29,7 +29,7 @@
 - 브랜치: codex/appintoss-002-worker-bff
 - 시작일: 2026-08-31
 - 마지막 갱신: 2026-09-03
-- 다음 행동: Cloudflare Logs에서 Worker의 upstream `502` 원인을 확인하고, 결과에 따라 Access 정책 또는 Worker fetch 호환 설정을 보완한 뒤 운영 응답을 재검증한다.
+- 다음 행동: Cloudflare Zero Trust에서 원본 API Access 애플리케이션에 Worker 전용 Service Token을 포함한 `Service Auth` 정책을 추가·대조하고, Worker Secret을 같은 Client ID·Secret으로 다시 등록한 뒤 운영 `200` 응답을 재검증한다.
 
 #### 목적
 
@@ -57,7 +57,8 @@
 - 운영·QR Origin CORS, 성공 응답 30초 Cache API, 8초 upstream timeout과 안전한 오류 응답을 구현하고 단위 테스트로 검증했다.
 - `workers_dev = false`, `app-api-trendzip.nadoran.com` Custom Domain, `.dev.vars` 예시와 Secret 등록·배포·curl 검증 절차를 문서화했다.
 - 운영 Worker를 배포하고 Access Service Token Secret을 등록했다. 토스 운영·QR Origin의 preflight, CORS, 비허용 Origin과 비허용 메서드 차단은 확인했다.
-- 허용된 읽기 요청은 현재 upstream fetch 단계에서 일반 `502`를 반환한다. 원본 API는 인증 없이 `401`을 반환하므로, Worker 예외 로그로 Access Service Token 또는 Cloudflare 내부 fetch 원인을 진단 중이다.
+- Cloudflare Logs로 `redirect: "error"`가 Workers 런타임에서 지원되지 않아 upstream 요청 전에 `TypeError`를 발생시킨 원인을 확인했다. `redirect: "manual"`과 3xx 차단으로 보완해, 원본 API에 실제 요청이 도달하는 것을 확인했다.
+- Worker Secret 이름 두 개가 등록된 상태에서 원본 API가 `401 Forbidden`을 반환한다. Worker 전용 Service Token이 원본 API의 Access 애플리케이션 `Service Auth` 정책에 없거나, 등록한 Client ID·Secret과 다른 상태로 판단된다.
 - 저장소 빠른 검증과 Wrangler `deploy --dry-run`을 통과했고, GitHub Actions CI에도 Worker 의존성 설치·타입 검사·테스트를 연결했다.
 
 #### 완료 조건
@@ -77,7 +78,7 @@
 
 #### 검증
 
-- 상태: Worker 타입 검사·단위 테스트 8건, Wrangler `deploy --dry-run`, 더미 Secret 기반 `wrangler dev --local` CORS·입력 검증과 `./dev/verify --quick`을 통과했다. 운영 Worker 배포와 Secret 등록, 운영·QR Origin CORS 및 비허용 요청 차단을 확인했다. 허용된 GET의 upstream `502`는 Cloudflare Logs로 추가 진단한다.
+- 상태: Worker 타입 검사·단위 테스트 9건, Wrangler `deploy --dry-run`, 더미 Secret 기반 `wrangler dev --local` CORS·입력 검증과 `./dev/verify --quick`을 통과했다. 운영 Worker 배포와 Secret 등록, 운영·QR Origin CORS 및 비허용 요청 차단을 확인했다. redirect 런타임 오류를 보완한 뒤에도 허용 GET은 Access `401`이므로 Service Auth 정책·토큰 대조가 남았다.
 - `git diff --check`, staged Gitleaks 검사를 통과한다.
 - 운영 배포 뒤 허용·비허용 Origin과 경로, `workers.dev` 비노출, Cloudflare Access로 보호된 원본 API 접근 경계를 확인한다.
 

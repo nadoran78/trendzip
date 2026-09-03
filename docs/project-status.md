@@ -78,7 +78,7 @@
 - 구현됨: 특정 Vercel Service Token만 허용하는 Cloudflare Access 기반 운영 API 보호
 - 일부 구현됨: 맥미니 수동 배포 절차는 있으나 자동 배포 workflow는 없음
 - 구현·배포됨: `APPINTOSS-002`의 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com` Custom Domain에 배포하고 Access Service Token Secret을 등록했다. Vercel을 경유하지 않는 읽기 전용 API 경로만 제공하며, 토스 운영·QR Origin의 CORS와 비허용 요청 차단을 확인했다.
-- 확인 중: 허용된 Worker GET 요청이 upstream fetch 단계에서 `502`를 반환한다. 원본 API는 인증 없이 `401`을 반환하므로, Cloudflare Logs로 Access Service Token 또는 Cloudflare 내부 fetch 원인을 진단한다.
+- 확인 중: Cloudflare Logs에서 Workers 런타임이 `fetch`의 `redirect: "error"`를 지원하지 않아 upstream 호출 전 `502`가 발생한 것을 확인하고 `manual` 처리로 보완했다. 현재 허용 Worker GET은 원본 API의 `401`을 그대로 받으므로, Worker 전용 Service Token의 Client ID·Secret과 원본 API Access 애플리케이션의 `Service Auth` 정책 대조가 남았다.
 
 ### 테스트 및 자동화
 

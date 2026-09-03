@@ -44,6 +44,7 @@ describe("appintoss BFF", () => {
     expect(upstreamRequest.headers.get("CF-Access-Client-Secret")).toBe("worker-client-secret");
     expect(upstreamRequest.headers.get("Authorization")).toBeNull();
     expect(upstreamRequest.headers.get("Cookie")).toBeNull();
+    expect(upstreamRequest.redirect).toBe("manual");
     expect(response.headers.get("Set-Cookie")).toBeNull();
   });
 
@@ -239,6 +240,39 @@ describe("appintoss BFF", () => {
         upstreamHost: "api-trendzip.nadoran.com",
       });
       expect(JSON.stringify(logError.mock.calls)).not.toContain("worker-client-secret");
+    } finally {
+      logError.mockRestore();
+    }
+  });
+
+  it("does not expose an upstream redirect to the client", async () => {
+    const logError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const { context } = createExecutionContext();
+      const response = await handleRequest(
+        createRequest("/api/keywords?generation=TEEN"),
+        createEnv(),
+        context,
+        createRuntime(async () =>
+          new Response(null, {
+            headers: { Location: "https://api-trendzip.nadoran.com/cdn-cgi/access/login" },
+            status: 302,
+          }),
+        ),
+      );
+
+      expect(response.status).toBe(502);
+      expect(await response.json()).toMatchObject({
+        error: { code: "UPSTREAM_UNAVAILABLE" },
+        success: false,
+      });
+      expect(response.headers.get("Location")).toBeNull();
+      expect(logError).toHaveBeenCalledWith("Apps in Toss BFF upstream request redirected", {
+        upstreamHost: "api-trendzip.nadoran.com",
+        upstreamStatus: 302,
+      });
+      expect(JSON.stringify(logError.mock.calls)).not.toContain("cdn-cgi/access/login");
     } finally {
       logError.mockRestore();
     }
