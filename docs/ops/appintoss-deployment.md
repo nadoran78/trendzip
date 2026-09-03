@@ -41,7 +41,7 @@ Trendzip의 공개 웹 서비스를 유지하면서, 토스 앱 안에서 실행
 |---|---|---|
 | `appName` | kebab-case, 앱인토스 콘솔에 등록한 이름과 SDK 설정·CORS Origin이 일치해야 함 | 확정 (`trendzip`) |
 | SDK·분석 API 버전 | WebView SDK 3.x를 사용하고, 설정 파일명·프로퍼티와 분석 API의 세부 계약은 구현 직전에 SDK 3.x 공식 가이드로 확인 | SDK 3.x 확정 |
-| Worker 이름·Custom Domain | 예: `trendzip-appintoss-bff`, `app-api-trendzip.nadoran.com`; 기존 Tunnel API 호스트와 분리하고 운영 `workers.dev`는 비활성화 | 미정 |
+| Worker 이름·Custom Domain | `trendzip-appintoss-bff`, `app-api-trendzip.nadoran.com`; 기존 Tunnel API 호스트와 분리하고 운영 `workers.dev`는 비활성화 | 확정 |
 | Worker 요금제·사용량 경보 | 초기 Workers Free 일 10만 요청·10ms CPU 한도를 관찰하고, 초과 위험 시 Workers Paid 전환 | 미정 |
 | 광고 검토 시점 | 라이브 출시 후 4주간 DAU·리텐션·핵심 행동과 Worker 안정성을 확인한 뒤 별도 광고 작업 시작 여부 결정 | 미정 |
 | 표시 이름·아이콘·기본 색상 | 콘솔 앱 정보와 WebView 번들 설정이 일치해야 함 | 미정 |
@@ -94,10 +94,13 @@ URL로 만들고, 10초 안에 iframe 문서를 불러오지 못하면 외부 �
 - `wrangler dev`와 Git에서 제외한 `.dev.vars`로 로컬 Worker를 실행한다. 로컬 실행 주소와 배포된 Worker 주소를 혼용하지 않는다.
 - Worker Custom Domain `app-api-trendzip.nadoran.com`을 앱인토스 전용 공개 API 호스트로 사용한다. 운영 설정에는 `workers_dev = false`를 명시해 자동 `*.workers.dev` 주소를 비활성화한다.
 - Worker 전용 Cloudflare Access Service Token을 새로 발급하고, Vercel용 토큰과 분리한다. `API_BASE_URL`, Worker 전용 Client ID·Secret으로 보호된 Spring Boot API를 호출하며, Client ID·Secret은 Wrangler 설정·소스가 아닌 Worker Secret으로만 등록한다.
+- 원본 API의 Cloudflare Access 애플리케이션에는 기존 Vercel 정책을 유지한 채 별도 정책을 추가한다. 정책은 `Action: Service Auth`, `Include: Service Token`, `Value: Worker 전용 토큰`이어야 한다. `Allow`나 `Bypass` 정책으로 대체하지 않는다. Worker Secret 이름이 존재해도 값의 일치·토큰 만료·정책 연결은 검증되지 않으므로, 원본이 `401`을 반환하면 이 세 가지를 먼저 대조한다.
 - Worker는 클라이언트 요청 헤더를 복사하지 않고 새 upstream 헤더를 만든다. `Accept`, Worker 전용 Access 헤더와 필요한 최소 추적 정보만 전달하며, `Cookie`, `Authorization`, `Host`, 클라이언트의 `CF-Access-*` 헤더는 전달하지 않는다.
 - 초기에는 기존 API 응답을 허용된 공개 읽기 경로에서만 전달한다. 앱인토스 전용 응답 DTO 변환은 계약·응답 크기 요구가 실제로 달라질 때만 추가한다.
-- 허용한 `GET` 경로·쿼리만 프록시하고, 쿼리 크기 제한, upstream timeout, 성공 응답의 짧은 캐시와 기본 로그를 적용한다. 상태 저장형 IP rate limit, KV·Durable Object와 Analytics Engine은 실제 요청량 또는 악성 요청 근거가 생긴 뒤 강화한다.
+- `GET /api/feed?generation=TEEN|TWENTY`, `GET /api/keywords?generation=TEEN|TWENTY`, `GET /api/keywords/{id}/explain`만 프록시하고, 그 밖의 query·경로·메서드는 원본 호출 전에 거부한다. upstream timeout은 8초, 성공 응답의 Cache API TTL은 30초로 시작한다. 상태 저장형 IP rate limit, KV·Durable Object와 Analytics Engine은 실제 요청량 또는 악성 요청 근거가 생긴 뒤 강화한다.
 - Worker 오류나 Workers Free 사용량 초과 시 Cloudflare 오류로 종료될 수 있으며, 어떤 경우에도 보호된 API를 직접 노출하거나 원본으로 우회하지 않는다.
+
+구현과 로컬·운영 배포 절차는 [Apps in Toss Worker BFF README](../../workers/appintoss-bff/README.md)를 따른다. Worker Secret은 `.dev.vars`가 아니라 `wrangler secret put`으로 운영 Worker에 등록하며, Custom Domain과 같은 이름의 기존 DNS 레코드는 배포 전에 정리한다.
 
 ### 4. CORS와 보안 경계 적용
 
@@ -185,6 +188,8 @@ https://trendzip.private-web.tossmini.com
 - [앱인토스 이벤트 로깅](https://developers-apps-in-toss.toss.im/analytics/logging.html)
 - [Cloudflare Workers Secret](https://developers.cloudflare.com/workers/configuration/secrets/)
 - [Cloudflare Workers Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+- [Cloudflare Access Service Token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)
+- [Cloudflare Access Policy](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)
 - [Cloudflare Workers Limits](https://developers.cloudflare.com/workers/platform/limits/)
 - [Cloudflare Workers Pricing](https://developers.cloudflare.com/workers/platform/pricing/)
 - [Cloudflare Workers Metrics](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/)

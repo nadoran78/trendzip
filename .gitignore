@@ -47,3 +47,6 @@ coverage/
 # Programmatic media output
 media/out/
 media/.remotion/
+
+# Excercise
+excercise/**
