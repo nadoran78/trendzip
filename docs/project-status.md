@@ -77,8 +77,8 @@
 - 구현됨: `main`에서 수동 실행하는 GitHub Actions 프론트엔드 production 배포와 Git 자동 배포 비활성화
 - 구현됨: 특정 Vercel Service Token만 허용하는 Cloudflare Access 기반 운영 API 보호
 - 일부 구현됨: 맥미니 수동 배포 절차는 있으나 자동 배포 workflow는 없음
-- 구현·배포됨: `APPINTOSS-002`의 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com` Custom Domain에 배포하고 Access Service Token Secret을 등록했다. Vercel을 경유하지 않는 읽기 전용 API 경로만 제공하며, 토스 운영·QR Origin의 CORS와 비허용 요청 차단을 확인했다.
-- 확인 중: Cloudflare Logs에서 Workers 런타임이 `fetch`의 `redirect: "error"`를 지원하지 않아 upstream 호출 전 `502`가 발생한 것을 확인하고 `manual` 처리로 보완했다. 현재 허용 Worker GET은 원본 API의 `401`을 그대로 받으므로, Worker 전용 Service Token의 Client ID·Secret과 원본 API Access 애플리케이션의 `Service Auth` 정책 대조가 남았다.
+- 구현·운영 검증됨: `APPINTOSS-002`의 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com` Custom Domain에 배포하고, Worker 전용 Access Service Token과 원본 API의 `Service Auth` 정책을 연결했다. Vercel을 경유하지 않는 세 읽기 전용 API는 토스 운영·QR Origin에서 `200`을 반환하며, 비허용 Origin CORS 미반환·비허용 메서드 `405`·원본 API 직접 접근 `401`을 확인했다.
+- 다음 단계: 앱인토스 WebView의 실제 피드·랭킹·키워드 상세 화면을 Worker BFF 호출로 연결한다.
 
 ### 테스트 및 자동화
 
