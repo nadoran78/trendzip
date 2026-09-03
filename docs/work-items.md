@@ -23,74 +23,66 @@
 
 ## ACTIVE
 
-### APPINTOSS-002 Cloudflare Worker BFF
-
-- 상태: REVIEW
-- 브랜치: codex/appintoss-002-worker-bff
-- 시작일: 2026-08-31
-- 마지막 갱신: 2026-09-03
-- 다음 행동: `develop`에 병합한 뒤, 별도 작업에서 앱인토스 WebView의 실제 피드·랭킹·키워드 상세 조회를 Worker BFF로 연결한다.
-
-#### 목적
-
-- 앱인토스 WebView가 보호된 Spring Boot API를 직접 호출하지 않도록 Cloudflare Worker BFF를 제공한다.
-- 앱인토스에 필요한 공개 읽기 데이터만 최소 권한으로 중계하고, Cloudflare Access Secret을 Worker에만 격리한다.
-
-#### 범위
-
-- `GET /api/feed`, `GET /api/keywords`, `GET /api/keywords/{id}/explain`의 allowlist 프록시를 구현한다.
-- `generation`, 키워드 ID, 메서드·경로·쿼리를 Worker에서 검증하고 비허용 요청은 upstream에 전달하지 않는다.
-- Worker 전용 Cloudflare Access Service Token, 앱인토스 운영·QR Origin CORS, timeout·성공 응답 캐시와 안전한 오류 응답을 적용한다.
-- `workers_dev = false`와 `app-api-trendzip.nadoran.com` Custom Domain 기준 배포·검증 절차를 문서화한다.
-
-#### 제외 범위
-
-- 앱인토스 피드·랭킹·키워드 상세 UI 이식과 SDK 행동 이벤트
-- 로그인, 결제, 광고, 상태 변경 API, KV·Durable Object 기반 rate limit
-- 기존 Vercel·Spring Boot API의 인증 구조 변경과 원본 API 직접 공개
-
-#### 진행 상황
-
-- `APPINTOSS-001`의 SDK 3.x 최소 WebView·YouTube iframe 실기기 검증이 `develop`에 병합됐다.
-- YouTube 공식 iframe의 내장 외부 이동은 허용된다는 전제로 BFF 구현을 진행한다. 실제 채널톡 답변은 심사 제출 전 별도로 보관한다.
-- `workers/appintoss-bff/`에 TypeScript Worker를 초기화했다. 경로·쿼리·메서드를 원본 호출 전에 검증하고, Worker가 만든 Access 헤더만 upstream에 전달한다.
-- 운영·QR Origin CORS, 성공 응답 30초 Cache API, 8초 upstream timeout과 안전한 오류 응답을 구현하고 단위 테스트로 검증했다.
-- `workers_dev = false`, `app-api-trendzip.nadoran.com` Custom Domain, `.dev.vars` 예시와 Secret 등록·배포·curl 검증 절차를 문서화했다.
-- 운영 Worker를 배포하고 Access Service Token Secret을 등록했다. 토스 운영·QR Origin의 preflight, CORS, 비허용 Origin과 비허용 메서드 차단은 확인했다.
-- Cloudflare Logs로 `redirect: "error"`가 Workers 런타임에서 지원되지 않아 upstream 요청 전에 `TypeError`를 발생시킨 원인을 확인했다. `redirect: "manual"`과 3xx 차단으로 보완해, 원본 API에 실제 요청이 도달하는 것을 확인했다.
-- 원본 API Access 애플리케이션에 Worker 전용 Service Token의 `Service Auth` 정책을 등록했다. Worker Secret을 통한 세 허용 읽기 API의 운영 `200` 응답을 확인했다.
-- 저장소 빠른 검증과 Wrangler `deploy --dry-run`을 통과했고, GitHub Actions CI에도 Worker 의존성 설치·타입 검사·테스트를 연결했다.
-
-#### 완료 조건
-
-- 허용된 읽기 전용 경로와 입력만 Worker가 원본 API에 전달한다.
-- Worker가 새 Cloudflare Access 헤더만 만들고 클라이언트 인증·쿠키 헤더를 전달하지 않는다.
-- 운영·QR Origin CORS, 비허용 요청, timeout·오류와 캐시 정책을 자동 검증한다.
-- Worker Secret, `.dev.vars`, `workers.dev` 비노출과 Custom Domain 운영 검증 절차가 문서화된다.
-
-#### 관련 코드
-
-- `backend/src/main/kotlin/com/mztrend/controller/FeedController.kt`
-- `backend/src/main/kotlin/com/mztrend/controller/KeywordController.kt`
-- `workers/appintoss-bff/src/index.ts`
-- `workers/appintoss-bff/src/handler.ts`
-- `docs/ops/appintoss-deployment.md`
-
-#### 검증
-
-- 상태: PASS
-- Worker 타입 검사·단위 테스트 9건, Wrangler `deploy --dry-run`, 더미 Secret 기반 `wrangler dev --local` CORS·입력 검증과 `./dev/verify --quick`을 통과했다. 운영 Worker 배포와 Secret 등록 뒤, 운영·QR Origin의 세 허용 읽기 API `200`, preflight `204`, 비허용 Origin의 CORS 헤더 미반환, 비허용 메서드 `405`, 원본 API 직접 접근 `401`을 확인했다.
-- `git diff --check`, staged Gitleaks 검사를 통과한다.
-- 운영 배포 뒤 허용·비허용 Origin과 경로, `workers.dev` 비노출, Cloudflare Access로 보호된 원본 API 접근 경계를 확인한다.
-
-#### 인계 메모
-
-- Service Token·Secret·Custom Domain은 운영자 설정이며 소스·`.ait` 번들·Git에 넣지 않는다.
-- 보안 경계 작업이므로 사용자 실습은 두지 않고 구현·테스트를 함께 완료한다.
+현재 활성 작업 없음.
 
 ## READY
 
-현재 준비된 작업 없음.
+### APPINTOSS-003 앱인토스 WebView 트렌드 탐색 연동
+
+- 상태: READY
+- 브랜치: 미정
+- 시작일: 2026-09-03
+- 마지막 갱신: 2026-09-03
+- 다음 행동: 작업 브랜치를 만든 뒤 앱인토스 UI의 데이터 계약과 탐색 상태를 구현한다.
+
+#### 목적
+
+- 정적 YouTube iframe 검증 화면을 실제 Trendzip 피드·랭킹·키워드 상세 탐색이 가능한 앱인토스 WebView로 교체한다.
+- 모든 데이터 요청을 `app-api-trendzip.nadoran.com` Worker BFF로 제한하고, Access 자격증명과 원본 API 주소를 앱 번들에 포함하지 않는다.
+
+#### 범위
+
+- Vite 공개 환경변수와 로컬 `.env.local` 예시를 추가해 production Worker BFF와 로컬 `wrangler dev`를 분리한다.
+- API 공통 wrapper, 피드·키워드 목록·키워드 상세 타입과 BFF client를 앱인토스 프로젝트 안에 정의하고, 네트워크·HTTP·응답 형식 오류를 일관된 화면 상태로 변환한다.
+- 10대·20대 전환 피드, 키워드 랭킹, 키워드 설명 상세와 관련 영상 목록을 구현하고, 카드·랭킹 행·관련 키워드의 내부 탐색 상태를 연결한다.
+- 영상 선택은 검증된 YouTube ID로 공식 iframe 재생 화면을 열며, 앱 코드에서 외부 브라우저·YouTube 앱을 직접 열지 않는다.
+- 로딩·오류·빈 결과·재시도 상태, WebView 뒤로 가기와 브라우저 history를 구현하고 AIT Devtools·QR 실기기에서 확인한다.
+- 앱인토스 lint·typecheck·bundle build를 루트 검증과 CI에 포함할지 현재 검증 흐름을 기준으로 결정한다.
+
+#### 제외 범위
+
+- 로그인, 결제, 광고, 푸시, Toss SDK 행동 분석과 서버 상태 변경 API
+- Worker BFF의 허용 경로·Access 정책·캐시 정책 변경
+- 공개 웹 Next.js 화면의 리팩터링과 앱인토스 정식 심사·출시
+
+#### 디자인 기준
+
+- 상태: CONFIRMED
+- `design/feed.jsx`
+- `design/trend.jsx`
+- `design/keyword.jsx`
+- `apps-in-toss/docs/design-guide.md`
+
+#### 사용자 실습
+
+- API client의 공통 오류 응답을 화면용 오류 상태로 변환하는 순수 함수를 타입·테스트와 함께 준비하고, 실제 구현은 사용자에게 남긴다.
+
+#### 완료 조건
+
+- 앱인토스 번들에 Secret·원본 API URL이 없고 세 읽기 API를 Worker BFF로만 호출한다.
+- 피드·랭킹·상세의 정상, 로딩, 빈 결과, 오류, 재시도와 뒤로 가기 흐름이 동작한다.
+- 선택한 영상은 앱 내부 공식 YouTube iframe에서 재생하며 외부 이동 API를 호출하지 않는다.
+- AIT Devtools, QR 실기기, lint·typecheck·bundle build와 Worker 운영 CORS를 검증한다.
+
+#### 관련 코드
+
+- `apps-in-toss/src/App.tsx`
+- `apps-in-toss/src/App.css`
+- `apps-in-toss/src/main.tsx`
+- `workers/appintoss-bff/src/handler.ts`
+- `design/feed.jsx`
+- `design/trend.jsx`
+- `design/keyword.jsx`
 
 ## LATER
 
@@ -105,6 +97,15 @@
 - 아키텍처 규칙 자동 검사
 
 ## 최근 완료
+
+### APPINTOSS-002 Cloudflare Worker BFF
+
+- 상태: DONE
+- 브랜치: `codex/appintoss-002-worker-bff`
+- 완료일: 2026-09-03
+- 결과: 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com`에 배포하고, Worker 전용 Access Service Token·`Service Auth` 정책·CORS·allowlist·30초 캐시를 구성했다.
+- 운영 검증: 운영·QR Origin의 세 허용 읽기 API `200`, preflight `204`, 비허용 Origin CORS 미반환, 비허용 메서드 `405`, 원본 API 직접 접근 `401`을 확인했다.
+- 검증: Worker 타입 검사·단위 테스트 9건, Wrangler dry-run, 로컬 CORS 검증, `./dev/verify --quick`, Gitleaks를 통과했다.
 
 ### APPINTOSS-001 앱인토스 출시 준비
 
@@ -145,14 +146,3 @@
 - 정책 리뷰: Trendzip 자체 순위와 데이터로 구분하기 어려운 세대 차이를 독립 편집 형식에서 제외하고, 키워드 맥락과 사건 흐름 설명으로 교체했다.
 - 후속 메모: MEDIA-004는 정책의 `topicKey`, `eventKey`, 근거, 편집 형식과 판정을 운영 후보·제작 초안에 연결한다.
 - 검증: YouTube 공식 정책 출처를 재확인했고, 미디어 테스트 28건과 `./dev/verify --quick`, `./dev/check-context`, Gitleaks를 통과했다.
-
-### MEDIA-002 TTS 및 오디오 동기화 기술 스파이크
-
-- 상태: DONE
-- 브랜치: develop
-- 완료일: 2026-08-20
-- 결과: Gemini TTS 장면별 WAV, 대본 hash 기반 audio manifest, 실제 음성 길이 기반 Remotion timeline과 48.384초 H.264·AAC narrated MP4 생성 경로를 구현했다.
-- 실습 결과: 사용자가 음성 밀리초를 프레임으로 올림하고 장면 여백·최소 길이·연속 시작 시점과 전체 길이를 계산하는 timeline 로직을 구현해 정상·경계·실패 테스트를 통과했다.
-- 품질 검수: 실제 Gemini 음성의 한국어 발음, 음량, 장면 전환과 자막 동기화를 최종 MP4와 대표 장면 다섯 장에서 확인하고 기술 검증용 결과물로 승인했다.
-- 후속 메모: TTS API는 로컬 명시적 명령에서만 호출하고 생성 음성과 manifest는 Git에 포함하지 않는다. 사람 승인 게이트는 실제 게시 파이프라인 작업에서 구현한다.
-- 검증: 미디어 테스트 28건, TypeScript 검사, 실제 Gemini TTS 생성, H.264·AAC 출력 규격, 대표 장면 렌더, 저장소 빠른 검증과 Gitleaks를 통과했다.
