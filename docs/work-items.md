@@ -28,8 +28,8 @@
 - 상태: IN_PROGRESS
 - 브랜치: codex/appintoss-002-worker-bff
 - 시작일: 2026-08-31
-- 마지막 갱신: 2026-09-01
-- 다음 행동: Cloudflare Worker Secret을 등록한 뒤 Custom Domain에 배포하고, 토스 운영·QR Origin CORS와 원본 API 보호 경계를 확인한다.
+- 마지막 갱신: 2026-09-03
+- 다음 행동: Cloudflare Logs에서 Worker의 upstream `502` 원인을 확인하고, 결과에 따라 Access 정책 또는 Worker fetch 호환 설정을 보완한 뒤 운영 응답을 재검증한다.
 
 #### 목적
 
@@ -55,7 +55,9 @@
 - YouTube 공식 iframe의 내장 외부 이동은 허용된다는 전제로 BFF 구현을 진행한다. 실제 채널톡 답변은 심사 제출 전 별도로 보관한다.
 - `workers/appintoss-bff/`에 TypeScript Worker를 초기화했다. 경로·쿼리·메서드를 원본 호출 전에 검증하고, Worker가 만든 Access 헤더만 upstream에 전달한다.
 - 운영·QR Origin CORS, 성공 응답 30초 Cache API, 8초 upstream timeout과 안전한 오류 응답을 구현하고 단위 테스트로 검증했다.
-- `workers_dev = false`, `app-api-trendzip.nadoran.com` Custom Domain, `.dev.vars` 예시와 Secret 등록·배포·curl 검증 절차를 문서화했다. 실제 Worker 배포와 앱인토스 UI 연결은 아직 수행하지 않았다.
+- `workers_dev = false`, `app-api-trendzip.nadoran.com` Custom Domain, `.dev.vars` 예시와 Secret 등록·배포·curl 검증 절차를 문서화했다.
+- 운영 Worker를 배포하고 Access Service Token Secret을 등록했다. 토스 운영·QR Origin의 preflight, CORS, 비허용 Origin과 비허용 메서드 차단은 확인했다.
+- 허용된 읽기 요청은 현재 upstream fetch 단계에서 일반 `502`를 반환한다. 원본 API는 인증 없이 `401`을 반환하므로, Worker 예외 로그로 Access Service Token 또는 Cloudflare 내부 fetch 원인을 진단 중이다.
 - 저장소 빠른 검증과 Wrangler `deploy --dry-run`을 통과했고, GitHub Actions CI에도 Worker 의존성 설치·타입 검사·테스트를 연결했다.
 
 #### 완료 조건
@@ -75,7 +77,7 @@
 
 #### 검증
 
-- 상태: Worker 타입 검사·단위 테스트 7건, Wrangler `deploy --dry-run`, 더미 Secret 기반 `wrangler dev --local` CORS·입력 검증과 `./dev/verify --quick`을 통과했다. 운영 배포는 Worker Service Token Secret을 등록한 다음 단계다.
+- 상태: Worker 타입 검사·단위 테스트 8건, Wrangler `deploy --dry-run`, 더미 Secret 기반 `wrangler dev --local` CORS·입력 검증과 `./dev/verify --quick`을 통과했다. 운영 Worker 배포와 Secret 등록, 운영·QR Origin CORS 및 비허용 요청 차단을 확인했다. 허용된 GET의 upstream `502`는 Cloudflare Logs로 추가 진단한다.
 - `git diff --check`, staged Gitleaks 검사를 통과한다.
 - 운영 배포 뒤 허용·비허용 Origin과 경로, `workers.dev` 비노출, Cloudflare Access로 보호된 원본 API 접근 경계를 확인한다.
 

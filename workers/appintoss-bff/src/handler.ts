@@ -163,6 +163,8 @@ async function requestUpstream(
       );
     }
 
+    logUpstreamRequestFailure(error, upstreamUrl);
+
     return createErrorResponse(
       502,
       "UPSTREAM_UNAVAILABLE",
@@ -185,4 +187,18 @@ function createMethodNotAllowedResponse(): Response {
 
 function isTimeoutError(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || (error instanceof Error && error.name === "AbortError");
+}
+
+function logUpstreamRequestFailure(error: unknown, upstreamUrl: URL): void {
+  const errorName = error instanceof Error ? error.name : "UnknownError";
+  const errorMessage =
+    error instanceof Error
+      ? error.message
+      : "Upstream fetch rejected with a non-Error value.";
+
+  console.error("Apps in Toss BFF upstream request failed", {
+    errorMessage,
+    errorName,
+    upstreamHost: upstreamUrl.host,
+  });
 }

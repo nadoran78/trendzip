@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { handleRequest } from "../src/handler";
 import type { Env, ResponseCache, WorkerRuntime } from "../src/types";
@@ -212,6 +212,36 @@ describe("appintoss BFF", () => {
       error: { code: "UPSTREAM_TIMEOUT" },
       success: false,
     });
+  });
+
+  it("logs a sanitized upstream failure before returning a generic response", async () => {
+    const logError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const { context } = createExecutionContext();
+      const response = await handleRequest(
+        createRequest("/api/keywords?generation=TEEN"),
+        createEnv(),
+        context,
+        createRuntime(async () => {
+          throw new TypeError("upstream connection failed");
+        }),
+      );
+
+      expect(response.status).toBe(502);
+      expect(await response.json()).toMatchObject({
+        error: { code: "UPSTREAM_UNAVAILABLE" },
+        success: false,
+      });
+      expect(logError).toHaveBeenCalledWith("Apps in Toss BFF upstream request failed", {
+        errorMessage: "upstream connection failed",
+        errorName: "TypeError",
+        upstreamHost: "api-trendzip.nadoran.com",
+      });
+      expect(JSON.stringify(logError.mock.calls)).not.toContain("worker-client-secret");
+    } finally {
+      logError.mockRestore();
+    }
   });
 
   it("does not call the upstream when the Worker Access secret is missing", async () => {
