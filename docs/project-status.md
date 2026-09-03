@@ -1,6 +1,6 @@
 # 프로젝트 현재 상태
 
-- 마지막 갱신: 2026-08-30
+- 마지막 갱신: 2026-09-01
 - 현재 단계: 핵심 사용자 흐름 공개 배포 및 채널 확장 준비
 - 현재 집중 영역: Cloudflare Worker BFF 기반 앱인토스 출시 준비
 
@@ -77,7 +77,7 @@
 - 구현됨: `main`에서 수동 실행하는 GitHub Actions 프론트엔드 production 배포와 Git 자동 배포 비활성화
 - 구현됨: 특정 Vercel Service Token만 허용하는 Cloudflare Access 기반 운영 API 보호
 - 일부 구현됨: 맥미니 수동 배포 절차는 있으나 자동 배포 workflow는 없음
-- 설계됨: 앱인토스 전용 Cloudflare Worker BFF가 Worker Secret으로 Cloudflare Access를 통과하고, Vercel을 경유하지 않는 읽기 전용 API 경로
+- 구현·배포 대기: `APPINTOSS-002`에서 앱인토스 전용 Cloudflare Worker BFF를 구현했다. Worker Secret으로 Cloudflare Access를 통과하고, Vercel을 경유하지 않는 읽기 전용 API 경로만 제공한다. 실제 Custom Domain 배포와 앱 UI 연결은 다음 단계다.
 
 ### 테스트 및 자동화
 
@@ -87,6 +87,7 @@
 - 구현됨: 전체 Git 이력과 staged 변경을 검사하는 Gitleaks 명령과 pre-commit 훅
 - 구현됨: pull request와 `develop` push용 GitHub Actions CI
 - 구현됨: 미디어 모듈 타입 검사와 fixture 테스트를 로컬 통합 검증 및 GitHub Actions CI에 포함
+- 구현됨: 앱인토스 Worker의 타입 검사와 allowlist·CORS·Access 헤더·cache·timeout 단위 테스트를 로컬 통합 검증 및 GitHub Actions CI에 포함
 - 미구현: OpenAPI와 프론트엔드 타입의 자동 계약 검증
 
 ### 문서화
