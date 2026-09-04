@@ -1,6 +1,6 @@
 # 프로젝트 현재 상태
 
-- 마지막 갱신: 2026-09-03
+- 마지막 갱신: 2026-09-04
 - 현재 단계: 핵심 사용자 흐름 공개 배포 및 채널 확장 준비
 - 현재 집중 영역: Cloudflare Worker BFF 기반 앱인토스 WebView 트렌드 탐색 구현 및 QR 실기기 검증
 
@@ -48,7 +48,8 @@
 - 구현됨: 10대·20대 피드, 키워드 랭킹·상세, 관련 영상·키워드, hash·browser history 기반 내부 탐색과 공식 YouTube iframe 재생 화면
 - 검증됨: 테스트 번들 `20260830-2`에서 `webView.allowsInlineMediaPlayback=true` 적용 뒤 iOS 토스 앱의 인라인 재생, 전체화면 `X` 복귀, 미니앱 뒤로 가기와 Safe Area를 확인했다.
 - 로컬 검증됨: mock BFF와 AIT Devtools 390px 화면에서 피드·랭킹·상세·플레이어 진입·닫기 복귀 및 콘솔 오류 없음을 확인했다.
-- 확인 필요: 실제 데이터 화면의 `.ait`를 업로드해 QR 실기기에서 Worker BFF CORS, 인라인 재생·전체화면 복귀와 토스 앱 뒤로 가기를 확인한다.
+- 구현·운영 검증됨: iOS 토스 앱 QR 환경의 실제 Origin `https://trendzip.private-apps.tossmini.com`을 Worker CORS 허용 목록에 추가해 재배포했다. 해당 Origin의 키워드 API가 `200`과 정확한 `Access-Control-Allow-Origin` 헤더를 반환하는 것을 확인했다.
+- 확인 필요: QR 실기기에서 수정된 Worker로 피드·랭킹·키워드 상세가 실제로 표시되는지 재확인하고, 인라인 재생·전체화면 복귀와 토스 앱 뒤로 가기를 확인한다.
 - 확인 필요: YouTube 공식 iframe의 내장 `YouTube에서 보기` 동작은 앱 코드의 외부 이동이 아니지만 YouTube 앱을 열 수 있다. 첫 심사 전 앱인토스 채널톡으로 심사 허용 여부를 확인한다.
 
 ### 콘텐츠 유통
@@ -131,7 +132,7 @@
 - 첫 운영 워터마크 포함 검수본은 로컬에서 생성·자동 검증했고 운영 DB에도 V8 migration을 배포했다. 이 결과물은 공개·등록 대상으로 사용하지 않는다. 기존 WAV를 재사용해 내부 표기가 없는 `1.0x` `PUBLIC_CANDIDATE` 렌더(`2026-08-29T05-49-36-784Z-public`, artifact hash `81cb6f7ff9294674fd286ace6872e3d4926e01efb0ee118c667823e8da44f435`)를 만들었고, 파일 hash·영상 규격을 확인했다. 이 아티팩트는 속도 정책 변경으로 등록하지 않는다. 현재 공개 후보는 기존 WAV를 `1.3x`로 동기화한 `2026-08-29T06-18-51-883Z-public`(artifact hash `ee290c3864954447484aaf3003c0bb014ad50966e19571547306fe02e9ebe678)이며, 39.595초·1080x1920·30fps·H.264·AAC와 내부 표기 없는 대표 장면을 확인했다. 사용자의 전체 재생 검수와 승인, YouTube 수동 게시까지 완료했다.
 - 실제 크롤링 검증은 YouTube, 네이버 DataLab, Gemini API quota를 소비한다.
 - PWA 설치 메뉴와 홈 화면 아이콘 표현은 브라우저와 OS별로 달라 Android 실기기 동작은 아직 확인하지 못했다.
-- 앱인토스 실제 트렌드 화면은 local mock BFF와 AIT Devtools에서만 검증했다. `.ait` 업로드 후 QR 실기기에서 Worker BFF CORS와 YouTube 재생 동작을 확인해야 한다.
+- 앱인토스 실제 트렌드 화면은 local mock BFF와 AIT Devtools에서만 검증했다. QR 실기기 요청의 실제 Origin이 SDK 공지의 `private-web.tossmini.com`과 달리 `private-apps.tossmini.com`으로 관측됐고, Worker 허용 목록에 두 정확한 Origin을 모두 반영했다. 수정된 Worker에서 피드·랭킹·상세 표시와 YouTube 재생 동작을 다시 확인해야 한다.
 
 ## 로컬 실행
 

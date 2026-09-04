@@ -5,7 +5,8 @@ import type { Env, ResponseCache, WorkerRuntime } from "../src/types";
 
 const API_BASE_URL = "https://api-trendzip.nadoran.com";
 const PRIMARY_ORIGIN = "https://trendzip.web.tossmini.com";
-const PRIVATE_ORIGIN = "https://trendzip.private-web.tossmini.com";
+const PRIVATE_WEB_ORIGIN = "https://trendzip.private-web.tossmini.com";
+const PRIVATE_APPS_ORIGIN = "https://trendzip.private-apps.tossmini.com";
 
 describe("appintoss BFF", () => {
   it("forwards only an allowed read request with Worker-owned Access headers", async () => {
@@ -95,9 +96,17 @@ describe("appintoss BFF", () => {
       jsonResponse({ success: true, data: { generation: "TEEN" }, error: null }),
     );
 
-    const allowedResponse = await handleRequest(
+    const privateWebResponse = await handleRequest(
       createRequest("/api/feed?generation=TEEN", {
-        headers: { Origin: PRIVATE_ORIGIN },
+        headers: { Origin: PRIVATE_WEB_ORIGIN },
+      }),
+      createEnv(),
+      context,
+      runtime,
+    );
+    const privateAppsResponse = await handleRequest(
+      createRequest("/api/feed?generation=TEEN", {
+        headers: { Origin: PRIVATE_APPS_ORIGIN },
       }),
       createEnv(),
       context,
@@ -112,8 +121,9 @@ describe("appintoss BFF", () => {
       runtime,
     );
 
-    expect(allowedResponse.headers.get("Access-Control-Allow-Origin")).toBe(PRIVATE_ORIGIN);
-    expect(allowedResponse.headers.get("Vary")).toContain("Origin");
+    expect(privateWebResponse.headers.get("Access-Control-Allow-Origin")).toBe(PRIVATE_WEB_ORIGIN);
+    expect(privateAppsResponse.headers.get("Access-Control-Allow-Origin")).toBe(PRIVATE_APPS_ORIGIN);
+    expect(privateAppsResponse.headers.get("Vary")).toContain("Origin");
     expect(rejectedOriginResponse.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
@@ -183,7 +193,7 @@ describe("appintoss BFF", () => {
     const secondContext = createExecutionContext();
     const secondResponse = await handleRequest(
       createRequest("/api/feed?generation=TEEN", {
-        headers: { Origin: PRIVATE_ORIGIN },
+        headers: { Origin: PRIVATE_APPS_ORIGIN },
       }),
       createEnv(),
       secondContext.context,
@@ -191,7 +201,7 @@ describe("appintoss BFF", () => {
     );
 
     expect(firstResponse.headers.get("Cache-Control")).toBe("public, max-age=0, s-maxage=30");
-    expect(secondResponse.headers.get("Access-Control-Allow-Origin")).toBe(PRIVATE_ORIGIN);
+    expect(secondResponse.headers.get("Access-Control-Allow-Origin")).toBe(PRIVATE_APPS_ORIGIN);
     expect(requestCount).toBe(1);
   });
 
@@ -298,7 +308,7 @@ describe("appintoss BFF", () => {
 
 function createEnv(overrides: Partial<Env> = {}): Env {
   return {
-    ALLOWED_ORIGINS: `${PRIMARY_ORIGIN},${PRIVATE_ORIGIN}`,
+    ALLOWED_ORIGINS: `${PRIMARY_ORIGIN},${PRIVATE_WEB_ORIGIN},${PRIVATE_APPS_ORIGIN}`,
     API_BASE_URL,
     CACHE_TTL_SECONDS: "30",
     CF_ACCESS_CLIENT_ID: "worker-client-id",

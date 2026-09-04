@@ -28,8 +28,8 @@
 - 상태: IN_PROGRESS
 - 브랜치: codex/appintoss-003-webview-trend-data
 - 시작일: 2026-09-03
-- 마지막 갱신: 2026-09-03
-- 다음 행동: 코드 리뷰 후 `.ait`를 업로드하고 QR 실기기에서 Worker BFF 조회·인라인 재생·뒤로 가기를 확인한다.
+- 마지막 갱신: 2026-09-04
+- 다음 행동: QR 실기기에서 재시도해 Worker BFF 피드·랭킹·키워드 상세 표시를 확인하고, 인라인 재생·뒤로 가기를 검증한다.
 
 #### 목적
 
@@ -87,6 +87,7 @@
 - hash와 `history.pushState`를 사용해 피드·랭킹·상세·플레이어 이동과 브라우저 뒤로 가기를 연결했고, 플레이어 닫기는 history로 직전 콘텐츠 화면에 복귀한다.
 - 앱인토스 lint·typecheck·test·bundle build를 루트 `dev/verify`와 GitHub Actions CI에 포함했다.
 - 로컬 mock BFF와 AIT Devtools의 390px 화면에서 피드·랭킹·상세·플레이어 진입·닫기 복귀를 확인했다.
+- 실제 QR 요청 Origin이 `https://trendzip.private-apps.tossmini.com`임을 Worker tail로 확인했다. 허용 목록에 추가해 Worker를 재배포했고, 해당 Origin에서 키워드 API `200`과 정확한 CORS 헤더를 확인했다.
 
 #### 검증
 
@@ -94,11 +95,12 @@
 - `apps-in-toss`: `npm run lint`, `npm run typecheck`, `npm test` 4건, `npm run build` 통과
 - 저장소: `./dev/verify --quick` 통과
 - 디자인 검증: PASS (로컬 mock BFF, AIT Devtools 390px 피드·랭킹·상세·플레이어 전환)
-- 미확인: `.ait` 업로드 후 QR 실기기에서 실제 Worker BFF CORS, YouTube 인라인 재생·전체화면 복귀, 토스 앱 뒤로 가기
+- 부분 확인: `.ait` 업로드·테스트 푸시와 QR 실기기 Worker 요청 도달, 실기기 Origin CORS 응답까지 확인
+- 미확인: 수정된 Worker에서 QR 실기기의 실제 피드·랭킹·상세 표시, YouTube 인라인 재생·전체화면 복귀와 토스 앱 뒤로 가기
 
 #### 인계 메모
 
-- Worker BFF는 이미 운영 배포되어 있으며, 이번 작업에서는 허용 경로나 Access·CORS 정책을 변경하지 않는다.
+- Worker BFF의 허용 Origin은 실제 QR 요청 `https://trendzip.private-apps.tossmini.com`을 포함하도록 운영 재배포했다. SDK 공지의 `private-web.tossmini.com`도 함께 유지하며, 이후 QR 환경이 바뀌면 Worker tail의 실제 Origin을 우선 확인한다.
 - headless Chrome에서는 외부 YouTube iframe이 `about:blank`로 남아 실제 재생을 확인할 수 없었다. 기존 정적 화면의 iOS 인라인 재생 검증 결과를 대체하지 않으므로 QR 실기기 검증이 필요하다.
 
 ## READY
