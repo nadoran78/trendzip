@@ -23,17 +23,13 @@
 
 ## ACTIVE
 
-현재 활성 작업 없음.
-
-## READY
-
 ### APPINTOSS-003 앱인토스 WebView 트렌드 탐색 연동
 
-- 상태: READY
-- 브랜치: 미정
+- 상태: IN_PROGRESS
+- 브랜치: codex/appintoss-003-webview-trend-data
 - 시작일: 2026-09-03
 - 마지막 갱신: 2026-09-03
-- 다음 행동: 작업 브랜치를 만든 뒤 앱인토스 UI의 데이터 계약과 탐색 상태를 구현한다.
+- 다음 행동: 코드 리뷰 후 `.ait`를 업로드하고 QR 실기기에서 Worker BFF 조회·인라인 재생·뒤로 가기를 확인한다.
 
 #### 목적
 
@@ -65,7 +61,7 @@
 
 #### 사용자 실습
 
-- API client의 공통 오류 응답을 화면용 오류 상태로 변환하는 순수 함수를 타입·테스트와 함께 준비하고, 실제 구현은 사용자에게 남긴다.
+- 없음: 이번 작업은 사용자의 요청에 따라 오류 상태 변환을 포함한 전체 구현을 Codex가 완료한다.
 
 #### 완료 조건
 
@@ -83,6 +79,31 @@
 - `design/feed.jsx`
 - `design/trend.jsx`
 - `design/keyword.jsx`
+
+#### 진행 상황
+
+- 앱인토스 전용 API 타입·BFF client·사용자용 오류 변환과 단위 테스트를 추가했다. client는 `VITE_APPINTOSS_BFF_URL`만 사용하고 `CF-Access-*` 자격증명을 전송하지 않는다.
+- 정적 iframe 확인 화면을 10대·20대 피드, 키워드 랭킹, 키워드 상세, 관련 영상·키워드와 공식 YouTube iframe 재생 화면으로 교체했다.
+- hash와 `history.pushState`를 사용해 피드·랭킹·상세·플레이어 이동과 브라우저 뒤로 가기를 연결했고, 플레이어 닫기는 history로 직전 콘텐츠 화면에 복귀한다.
+- 앱인토스 lint·typecheck·test·bundle build를 루트 `dev/verify`와 GitHub Actions CI에 포함했다.
+- 로컬 mock BFF와 AIT Devtools의 390px 화면에서 피드·랭킹·상세·플레이어 진입·닫기 복귀를 확인했다.
+
+#### 검증
+
+- 상태: PARTIAL
+- `apps-in-toss`: `npm run lint`, `npm run typecheck`, `npm test` 4건, `npm run build` 통과
+- 저장소: `./dev/verify --quick` 통과
+- 디자인 검증: PASS (로컬 mock BFF, AIT Devtools 390px 피드·랭킹·상세·플레이어 전환)
+- 미확인: `.ait` 업로드 후 QR 실기기에서 실제 Worker BFF CORS, YouTube 인라인 재생·전체화면 복귀, 토스 앱 뒤로 가기
+
+#### 인계 메모
+
+- Worker BFF는 이미 운영 배포되어 있으며, 이번 작업에서는 허용 경로나 Access·CORS 정책을 변경하지 않는다.
+- headless Chrome에서는 외부 YouTube iframe이 `about:blank`로 남아 실제 재생을 확인할 수 없었다. 기존 정적 화면의 iOS 인라인 재생 검증 결과를 대체하지 않으므로 QR 실기기 검증이 필요하다.
+
+## READY
+
+현재 준비된 작업 없음.
 
 ## LATER
 
