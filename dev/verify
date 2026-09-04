@@ -8,6 +8,7 @@ BACKEND_DIR="$PROJECT_ROOT/backend"
 FRONTEND_DIR="$PROJECT_ROOT/frontend"
 MEDIA_DIR="$PROJECT_ROOT/media"
 WORKER_DIR="$PROJECT_ROOT/workers/appintoss-bff"
+APPINTOSS_DIR="$PROJECT_ROOT/apps-in-toss"
 COMPOSE_FILE="$PROJECT_ROOT/docker-compose.yml"
 MODE=quick
 
@@ -18,11 +19,11 @@ Usage: ./dev/verify [--quick|--full|--help]
 Runs repository-wide verification from any working directory.
 
 Modes:
-  --quick  Context, whitespace, backend ktlint, frontend lint/typecheck,
-           media and Worker typecheck/tests.
+  --quick  Context, whitespace, backend ktlint, frontend and Apps in Toss
+           lint/typecheck/tests, media and Worker typecheck/tests.
            This is the default mode and does not require Docker.
   --full   Starts local PostgreSQL, then runs backend prepareJooq/build and
-           frontend lint/typecheck/production build.
+           frontend and Apps in Toss lint/typecheck/production build.
   --help   Show this help.
 EOF
 }
@@ -68,6 +69,20 @@ check_worker_dependencies() {
             fail "Worker dependencies are missing. Run 'cd workers/appintoss-bff && npm install'."
         fi
     done
+}
+
+check_apps_in_toss_dependencies() {
+    local binary
+
+    for binary in oxlint tsc vitest; do
+        if [[ ! -x "$APPINTOSS_DIR/node_modules/.bin/$binary" ]]; then
+            fail "Apps in Toss dependencies are missing. Run 'cd apps-in-toss && npm install'."
+        fi
+    done
+
+    if [[ "$MODE" == full && ! -x "$APPINTOSS_DIR/node_modules/.bin/ait" ]]; then
+        fail "Apps in Toss dependencies are missing. Run 'cd apps-in-toss && npm install'."
+    fi
 }
 
 run_context_and_diff_checks() {
@@ -125,6 +140,26 @@ run_worker_fast_checks() {
     )
 }
 
+run_apps_in_toss_fast_checks() {
+    step "Running Apps in Toss lint"
+    (
+        cd "$APPINTOSS_DIR"
+        npm run lint
+    )
+
+    step "Running Apps in Toss typecheck"
+    (
+        cd "$APPINTOSS_DIR"
+        npm run typecheck
+    )
+
+    step "Running Apps in Toss tests"
+    (
+        cd "$APPINTOSS_DIR"
+        npm test
+    )
+}
+
 run_quick_verification() {
     step "Running backend ktlint"
     (
@@ -133,6 +168,7 @@ run_quick_verification() {
     )
 
     run_frontend_fast_checks
+    run_apps_in_toss_fast_checks
     run_media_fast_checks
     run_worker_fast_checks
 }
@@ -165,12 +201,19 @@ run_full_verification() {
     )
 
     run_frontend_fast_checks
+    run_apps_in_toss_fast_checks
     run_media_fast_checks
     run_worker_fast_checks
 
     step "Running frontend production build"
     (
         cd "$FRONTEND_DIR"
+        npm run build
+    )
+
+    step "Running Apps in Toss bundle build"
+    (
+        cd "$APPINTOSS_DIR"
         npm run build
     )
 }
@@ -206,6 +249,7 @@ require_command npm
 check_frontend_dependencies
 check_media_dependencies
 check_worker_dependencies
+check_apps_in_toss_dependencies
 
 if [[ "$MODE" == full ]]; then
     require_command docker
