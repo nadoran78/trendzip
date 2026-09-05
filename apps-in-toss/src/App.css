@@ -26,6 +26,17 @@
   padding: 24px 16px calc(32px + env(safe-area-inset-bottom));
 }
 
+.player-overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  overflow-y: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--trend-bg);
+  -webkit-overflow-scrolling: touch;
+}
+
 .trend-app-intro {
   display: flex;
   align-items: baseline;

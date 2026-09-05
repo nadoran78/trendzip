@@ -7,7 +7,11 @@ import {
   toRouteHash,
   type AppRoute,
 } from './lib/route-history';
-import { scheduleScrollRestoration } from './lib/scroll-restoration';
+import { readScrollY } from './lib/scroll-position';
+import {
+  schedulePlayerReturnScrollRestoration,
+  scheduleScrollRestoration,
+} from './lib/scroll-restoration';
 import { FeedScreen } from './screens/feed-screen';
 import { KeywordDetailScreen } from './screens/keyword-detail-screen';
 import { RankingScreen } from './screens/ranking-screen';
@@ -15,9 +19,19 @@ import { VideoPlayerScreen } from './screens/video-player-screen';
 import type { FeedVideo, Generation } from './lib/trend-types';
 import './App.css';
 
+type PendingScrollRestoration = {
+  afterPlayerClose: boolean;
+  scrollY: number;
+};
+
 function App() {
   const [route, setRoute] = useState<AppRoute>(() => readCurrentHistoryEntry().route);
-  const pendingScrollYRef = useRef<number | null>(null);
+  const pendingScrollRestorationRef = useRef<PendingScrollRestoration | null>(null);
+  const routeRef = useRef(route);
+
+  useEffect(() => {
+    routeRef.current = route;
+  }, [route]);
 
   useEffect(() => {
     const currentEntry = readCurrentHistoryEntry();
@@ -30,7 +44,10 @@ function App() {
 
     const handlePopState = (event: PopStateEvent) => {
       const entry = readRouteHistoryEntry(event.state, window.location.hash);
-      pendingScrollYRef.current = entry.scrollY;
+      pendingScrollRestorationRef.current = {
+        afterPlayerClose: routeRef.current.screen === 'player',
+        scrollY: entry.scrollY,
+      };
       setRoute(entry.route);
     };
 
@@ -42,17 +59,24 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const pendingScrollY = pendingScrollYRef.current;
-    if (pendingScrollY === null) return;
+    const pendingRestoration = pendingScrollRestorationRef.current;
+    if (pendingRestoration === null) return;
 
-    pendingScrollYRef.current = null;
-    return scheduleScrollRestoration(pendingScrollY);
+    pendingScrollRestorationRef.current = null;
+    if (pendingRestoration.afterPlayerClose) {
+      return schedulePlayerReturnScrollRestoration(pendingRestoration.scrollY);
+    }
+
+    return scheduleScrollRestoration(pendingRestoration.scrollY);
   }, [route]);
 
   const navigate = useCallback((nextRoute: AppRoute) => {
-    replaceRouteInHistory(route, window.scrollY);
+    replaceRouteInHistory(route, readScrollY());
     pushRouteToHistory(nextRoute, 0);
-    pendingScrollYRef.current = 0;
+    pendingScrollRestorationRef.current =
+      nextRoute.screen === 'player'
+        ? null
+        : { afterPlayerClose: false, scrollY: 0 };
     setRoute(nextRoute);
   }, [route]);
 
@@ -75,51 +99,48 @@ function App() {
     navigate({ screen: 'player', video, returnTo: contentRoute });
   };
 
-  if (route.screen === 'player') {
-    return (
-      <main className="canvas trend-app">
-        <VideoPlayerScreen video={route.video} onClose={closePlayer} />
-      </main>
-    );
-  }
-
   return (
     <main className="canvas trend-app">
-      <div className="trend-app-shell">
+      <div className="trend-app-shell" inert={route.screen === 'player' || undefined}>
         <header className="trend-app-intro">
           <p className="service-name">MZ 따라잡기</p>
           <p>유튜브에서 읽는 세대별 관심사</p>
         </header>
 
         <GenerationSelector
-          generation={route.generation}
+          generation={contentRoute.generation}
           onChange={navigateToGeneration}
         />
         <ViewTabs
-          active={route.screen === 'feed' ? 'feed' : 'ranking'}
-          onChange={(view) => navigate({ screen: view, generation: route.generation })}
+          active={contentRoute.screen === 'feed' ? 'feed' : 'ranking'}
+          onChange={(view) => navigate({ screen: view, generation: contentRoute.generation })}
         />
 
-        {route.screen === 'feed' ? (
+        {contentRoute.screen === 'feed' ? (
           <FeedScreen
-            generation={route.generation}
+            generation={contentRoute.generation}
             onOpenVideo={openVideo}
             onOpenKeyword={openKeyword}
           />
         ) : null}
-        {route.screen === 'ranking' ? (
-          <RankingScreen generation={route.generation} onOpenKeyword={openKeyword} />
+        {contentRoute.screen === 'ranking' ? (
+          <RankingScreen generation={contentRoute.generation} onOpenKeyword={openKeyword} />
         ) : null}
-        {route.screen === 'keyword' ? (
+        {contentRoute.screen === 'keyword' ? (
           <KeywordDetailScreen
-            keywordId={route.keywordId}
-            generation={route.generation}
-            onBack={() => navigate({ screen: 'ranking', generation: route.generation })}
+            keywordId={contentRoute.keywordId}
+            generation={contentRoute.generation}
+            onBack={() => navigate({ screen: 'ranking', generation: contentRoute.generation })}
             onOpenVideo={openVideo}
             onOpenKeyword={openKeyword}
           />
         ) : null}
       </div>
+      {route.screen === 'player' ? (
+        <div className="player-overlay">
+          <VideoPlayerScreen video={route.video} onClose={closePlayer} />
+        </div>
+      ) : null}
     </main>
   );
 }

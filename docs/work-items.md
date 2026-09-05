@@ -25,11 +25,11 @@
 
 ### APPINTOSS-003 앱인토스 WebView 트렌드 탐색 연동
 
-- 상태: IN_PROGRESS
+- 상태: REVIEW
 - 브랜치: codex/appintoss-003-webview-trend-data
 - 시작일: 2026-09-03
 - 마지막 갱신: 2026-09-05
-- 다음 행동: 피드 스크롤 위치가 간헐적으로 top으로 복귀하는 원인을 진단하고, history 저장값과 iOS WebView 내부 복원 타이밍이 충돌하지 않도록 보정한다.
+- 다음 행동: 변경분을 검토한 뒤 `develop` 병합 여부를 결정한다.
 
 #### 목적
 
@@ -90,18 +90,19 @@
 - 실제 QR 요청 Origin이 `https://trendzip.private-apps.tossmini.com`임을 Worker tail로 확인했다. 허용 목록에 추가해 Worker를 재배포했고, 해당 Origin에서 키워드 API `200`과 정확한 CORS 헤더를 확인했다.
 - 플레이어 닫기 시 iframe을 먼저 분리하고 두 번의 animation frame 뒤에 기존 history 복귀를 호출하도록 보정했다. 중복 닫기 입력을 막고 scheduler의 실행·취소 순서를 단위 테스트로 검증했다.
 - route와 `scrollY`를 함께 history entry로 저장하고, `popstate`의 동기 `scrollTo`를 제거했다. 이전 화면은 React commit 뒤 animation frame에서 저장 위치로 복원하며, 브라우저 자동 복원은 `manual`로 전환해 충돌을 막는다. 구형 history route state·hash URL fallback과 scroll scheduler를 단위 테스트로 검증했다.
+- 플레이어 전환 중에도 기존 콘텐츠 화면을 유지하고 fixed overlay만 교체하도록 변경했다. 스크롤 저장은 `window`와 문서 scroll root를 함께 확인하며, 플레이어 복귀 때 실제 위치가 iOS의 지연 reset으로 달라진 경우에만 240ms 내 한 번 재보정한다.
 
 #### 검증
 
-- 상태: PARTIAL
-- `apps-in-toss`: `npm run lint`, `npm run typecheck`, `npm test` 4건, `npm run build` 통과
+- 상태: PASS
+- `apps-in-toss`: `npm run lint`, `npm run typecheck`, `npm test` 5건·16 tests, `npm run build` 통과
 - 저장소: `./dev/verify --quick` 통과
 - 디자인 검증: PASS (로컬 mock BFF, AIT Devtools 390px 피드·랭킹·상세·플레이어 전환)
 - 부분 확인: `.ait` 업로드·테스트 푸시와 QR 실기기 Worker 요청 도달, 실기기 Origin CORS 응답까지 확인
-- 자동 검증: `apps-in-toss` lint·typecheck·test 12건·`.ait` bundle build 통과
+- 자동 검증: `apps-in-toss` lint·typecheck·test 16건·`.ait` bundle build 통과
 - 테스트 푸시: `20260905-5` (`01a06f6e-8668-7fbb-822e-39b4d25d89c4`) 콘솔 컴파일과 테스트 푸시 완료
-- 부분 검증: 재생 중 닫기 뒤 간헐적 흰 화면이 개선됨
-- 미확인: 저장 history state가 `scrollY: 0`으로 fallback 되는 경우와 저장값을 iOS WebView가 나중에 top으로 덮는 경우를 구분하는 진단, 피드 중간·하단 카드의 재생 중 닫기 5회 이상에서 일관된 기존 스크롤 위치 복귀, YouTube 전체화면 복귀 후 닫기와 토스 앱 뒤로 가기
+- 테스트 푸시: `20260905-6` (`01a07019-746e-726e-9125-6bce2494100e`) 콘솔 컴파일과 테스트 푸시, QR 실기기에서 플레이어 닫기 뒤 스크롤 복귀 정상 동작을 확인
+- 실기기 검증: 재생 중 닫기 뒤 간헐적 흰 화면이 재현되지 않았고, 피드 스크롤 위치가 기존 위치로 정상 복귀함
 
 #### 인계 메모
 

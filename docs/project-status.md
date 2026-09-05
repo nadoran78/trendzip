@@ -50,7 +50,8 @@
 - 로컬 검증됨: mock BFF와 AIT Devtools 390px 화면에서 피드·랭킹·상세·플레이어 진입·닫기 복귀 및 콘솔 오류 없음을 확인했다.
 - 구현·운영 검증됨: iOS 토스 앱 QR 환경의 실제 Origin `https://trendzip.private-apps.tossmini.com`을 Worker CORS 허용 목록에 추가해 재배포했다. 해당 Origin의 키워드 API가 `200`과 정확한 `Access-Control-Allow-Origin` 헤더를 반환하는 것을 확인했다.
 - 구현됨: YouTube 재생 중 앱 우측 닫기 버튼을 누를 때 iframe을 먼저 제거하고 두 번의 animation frame 뒤에 history 복귀하도록 보정했다. 앱 라우트와 스크롤 위치를 history entry로 함께 저장하고, `popstate`의 동기 스크롤 이동 대신 화면 commit 뒤 animation frame에서 복원하도록 변경했다. iOS WebView의 영상 합성 레이어와 스크롤 이동이 이전 화면 재합성을 누락시키는 현상을 줄이기 위한 처리다.
-- 부분 검증됨: QR 실기기 테스트 번들 `20260905-5`에서 재생 중 닫기 뒤 간헐적 흰 화면은 개선됐다. 다만 피드 스크롤 위치는 일부 경우에 저장된 위치가 아닌 top으로 돌아오므로, history entry에 저장한 값과 WebView의 지연된 내부 스크롤 복원 간 충돌 여부를 진단해야 한다.
+- 구현됨: 플레이어를 열어도 피드·랭킹·상세 콘텐츠를 unmount하지 않고 fixed overlay로 덮는다. 따라서 복귀 시 비동기 피드 로딩 화면에 저장 스크롤이 잘리는 조건을 제거했다. 실제 문서 스크롤 루트를 함께 읽고, 플레이어 복귀에만 iOS WebView의 지연된 top 초기화가 감지될 때 240ms 안에 한 번 재보정한다.
+- 검증됨: QR 실기기 테스트 번들 `20260905-6`에서 플레이어 닫기 뒤 간헐적 흰 화면이 재현되지 않았고, 피드 스크롤 위치가 기존 위치로 정상 복귀했다.
 - 확인 필요: YouTube 공식 iframe의 내장 `YouTube에서 보기` 동작은 앱 코드의 외부 이동이 아니지만 YouTube 앱을 열 수 있다. 첫 심사 전 앱인토스 채널톡으로 심사 허용 여부를 확인한다.
 
 ### 콘텐츠 유통
@@ -133,7 +134,7 @@
 - 첫 운영 워터마크 포함 검수본은 로컬에서 생성·자동 검증했고 운영 DB에도 V8 migration을 배포했다. 이 결과물은 공개·등록 대상으로 사용하지 않는다. 기존 WAV를 재사용해 내부 표기가 없는 `1.0x` `PUBLIC_CANDIDATE` 렌더(`2026-08-29T05-49-36-784Z-public`, artifact hash `81cb6f7ff9294674fd286ace6872e3d4926e01efb0ee118c667823e8da44f435`)를 만들었고, 파일 hash·영상 규격을 확인했다. 이 아티팩트는 속도 정책 변경으로 등록하지 않는다. 현재 공개 후보는 기존 WAV를 `1.3x`로 동기화한 `2026-08-29T06-18-51-883Z-public`(artifact hash `ee290c3864954447484aaf3003c0bb014ad50966e19571547306fe02e9ebe678)이며, 39.595초·1080x1920·30fps·H.264·AAC와 내부 표기 없는 대표 장면을 확인했다. 사용자의 전체 재생 검수와 승인, YouTube 수동 게시까지 완료했다.
 - 실제 크롤링 검증은 YouTube, 네이버 DataLab, Gemini API quota를 소비한다.
 - PWA 설치 메뉴와 홈 화면 아이콘 표현은 브라우저와 OS별로 달라 Android 실기기 동작은 아직 확인하지 못했다.
-- 앱인토스 실제 트렌드 화면은 local mock BFF와 AIT Devtools에서만 검증했다. QR 실기기 요청의 실제 Origin이 SDK 공지의 `private-web.tossmini.com`과 달리 `private-apps.tossmini.com`으로 관측됐고, Worker 허용 목록에 두 정확한 Origin을 모두 반영했다. 재생 중 닫기에서는 iOS WebView iframe 합성 문제를 줄이기 위해 iframe 제거 뒤 두 frame을 기다리고, 이전 화면은 history에 저장한 스크롤 위치로 화면 commit 뒤 복원한다. `20260905-5`에서 흰 화면은 개선됐지만 복귀 위치가 간헐적으로 top으로 바뀌므로 실제 저장값과 지연된 WebView 스크롤 변경을 진단한 뒤 후속 보정해야 한다.
+- 앱인토스 실제 트렌드 화면은 local mock BFF와 AIT Devtools, QR 실기기에서 검증했다. QR 실기기 요청의 실제 Origin이 SDK 공지의 `private-web.tossmini.com`과 달리 `private-apps.tossmini.com`으로 관측됐고, Worker 허용 목록에 두 정확한 Origin을 모두 반영했다. 재생 중 닫기에서는 iOS WebView iframe 합성 문제를 줄이기 위해 iframe 제거 뒤 두 frame을 기다린다. `20260905-5`에서 흰 화면은 개선됐고, 이후 복귀 위치 불안정은 플레이어 전환 때 피드가 unmount되어 로딩 화면으로 다시 시작하는 구조와 충돌할 가능성이 확인됐다. 콘텐츠를 overlay 아래에 유지하고, 실제 스크롤 루트를 저장하며 iOS의 지연 reset만 제한적으로 재보정한 `20260905-6`에서 흰 화면과 스크롤 복귀를 실기기로 확인했다.
 
 ## 로컬 실행
 
