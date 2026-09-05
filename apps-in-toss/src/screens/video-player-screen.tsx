@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Close } from '../components/icons';
 import type { FeedVideo } from '../lib/trend-types';
+import { schedulePlayerClose } from './player-close';
 
 const PLAYER_LOAD_TIMEOUT_MS = 10_000;
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
@@ -13,6 +14,7 @@ type VideoPlayerScreenProps = {
 };
 
 export function VideoPlayerScreen({ video, onClose }: VideoPlayerScreenProps) {
+  const [isClosing, setIsClosing] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const embedUrl = useMemo(() => createYoutubeEmbedUrl(video.videoId), [video.videoId]);
   const playerKey = `${video.videoId}:${retryCount}`;
@@ -40,6 +42,16 @@ export function VideoPlayerScreen({ video, onClose }: VideoPlayerScreenProps) {
     return () => window.clearTimeout(timeoutId);
   }, [playerKey, status]);
 
+  useEffect(() => {
+    if (!isClosing) return;
+
+    return schedulePlayerClose(onClose);
+  }, [isClosing, onClose]);
+
+  const close = useCallback(() => {
+    setIsClosing(true);
+  }, []);
+
   const retry = () => {
     setRetryCount((count) => count + 1);
   };
@@ -48,7 +60,13 @@ export function VideoPlayerScreen({ video, onClose }: VideoPlayerScreenProps) {
     <section className="screen-content player-screen" aria-labelledby="player-heading">
       <div className="player-heading-row">
         <p className="eyebrow">YOUTUBE PLAYER</p>
-        <button className="icon-button" type="button" onClick={onClose} aria-label="영상 닫기">
+        <button
+          className="icon-button"
+          type="button"
+          onClick={close}
+          aria-label="영상 닫기"
+          disabled={isClosing}
+        >
           <Close size={20} />
         </button>
       </div>
@@ -56,7 +74,7 @@ export function VideoPlayerScreen({ video, onClose }: VideoPlayerScreenProps) {
       <p className="player-channel">{video.channelName}</p>
 
       <div className="video-frame-wrap">
-        {embedUrl !== null && status !== 'error' ? (
+        {embedUrl !== null && status !== 'error' && !isClosing ? (
           <iframe
             key={retryCount}
             className="video-frame"

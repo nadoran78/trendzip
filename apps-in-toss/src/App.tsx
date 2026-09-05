@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GenerationSelector, ViewTabs } from './components/trend-navigation';
+import {
+  createRouteHistoryEntry,
+  isRouteHistoryEntry,
+  readRouteHistoryEntry,
+  toRouteHash,
+  type AppRoute,
+} from './lib/route-history';
+import { scheduleScrollRestoration } from './lib/scroll-restoration';
 import { FeedScreen } from './screens/feed-screen';
 import { KeywordDetailScreen } from './screens/keyword-detail-screen';
 import { RankingScreen } from './screens/ranking-screen';
@@ -7,40 +15,49 @@ import { VideoPlayerScreen } from './screens/video-player-screen';
 import type { FeedVideo, Generation } from './lib/trend-types';
 import './App.css';
 
-type ContentRoute =
-  | { screen: 'feed'; generation: Generation }
-  | { screen: 'ranking'; generation: Generation }
-  | { screen: 'keyword'; generation: Generation; keywordId: number };
-
-type PlayerRoute = {
-  screen: 'player';
-  video: FeedVideo;
-  returnTo: ContentRoute;
-};
-
-type AppRoute = ContentRoute | PlayerRoute;
-
 function App() {
-  const [route, setRoute] = useState<AppRoute>(readRouteFromLocation);
+  const [route, setRoute] = useState<AppRoute>(() => readCurrentHistoryEntry().route);
+  const pendingScrollYRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!isAppRoute(window.history.state)) {
-      replaceRouteInHistory(readRouteFromLocation());
+    const currentEntry = readCurrentHistoryEntry();
+    if (!isRouteHistoryEntry(window.history.state)) {
+      replaceRouteInHistory(currentEntry.route, currentEntry.scrollY);
     }
 
-    const handlePopState = () => {
-      setRoute(readRouteFromLocation());
-      window.scrollTo({ top: 0, behavior: 'auto' });
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+
+    const handlePopState = (event: PopStateEvent) => {
+      const entry = readRouteHistoryEntry(event.state, window.location.hash);
+      pendingScrollYRef.current = entry.scrollY;
+      setRoute(entry.route);
     };
 
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.history.scrollRestoration = previousScrollRestoration;
+    };
   }, []);
 
+  useEffect(() => {
+    const pendingScrollY = pendingScrollYRef.current;
+    if (pendingScrollY === null) return;
+
+    pendingScrollYRef.current = null;
+    return scheduleScrollRestoration(pendingScrollY);
+  }, [route]);
+
   const navigate = useCallback((nextRoute: AppRoute) => {
-    window.history.pushState(nextRoute, '', toRouteHash(nextRoute));
+    replaceRouteInHistory(route, window.scrollY);
+    pushRouteToHistory(nextRoute, 0);
+    pendingScrollYRef.current = 0;
     setRoute(nextRoute);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [route]);
+
+  const closePlayer = useCallback(() => {
+    window.history.back();
   }, []);
 
   const contentRoute = route.screen === 'player' ? route.returnTo : route;
@@ -61,7 +78,7 @@ function App() {
   if (route.screen === 'player') {
     return (
       <main className="canvas trend-app">
-        <VideoPlayerScreen video={route.video} onClose={() => window.history.back()} />
+        <VideoPlayerScreen video={route.video} onClose={closePlayer} />
       </main>
     );
   }
@@ -107,112 +124,23 @@ function App() {
   );
 }
 
-function readRouteFromLocation(): AppRoute {
-  if (isAppRoute(window.history.state)) {
-    return window.history.state;
-  }
-
-  const [screen, identifier, generation] = window.location.hash.slice(1).split('/');
-  const parsedGeneration = parseGeneration(generation);
-
-  if (screen === 'ranking') {
-    return { screen: 'ranking', generation: parsedGeneration };
-  }
-
-  if (screen === 'keyword') {
-    const keywordId = Number(identifier);
-    if (Number.isSafeInteger(keywordId) && keywordId > 0) {
-      return { screen: 'keyword', keywordId, generation: parsedGeneration };
-    }
-  }
-
-  return { screen: 'feed', generation: parsedGeneration };
+function readCurrentHistoryEntry() {
+  return readRouteHistoryEntry(window.history.state, window.location.hash);
 }
 
-function toRouteHash(route: AppRoute): string {
-  if (route.screen === 'keyword') {
-    return `#keyword/${route.keywordId}/${route.generation.toLowerCase()}`;
-  }
-
-  if (route.screen === 'ranking') {
-    return `#ranking/${route.generation.toLowerCase()}`;
-  }
-
-  if (route.screen === 'player') {
-    return '#player';
-  }
-
-  return `#feed/${route.generation.toLowerCase()}`;
-}
-
-function replaceRouteInHistory(route: AppRoute): void {
-  window.history.replaceState(route, '', toRouteHash(route));
-}
-
-function parseGeneration(value: string | undefined): Generation {
-  return value === 'twenty' ? 'TWENTY' : 'TEEN';
-}
-
-function isAppRoute(value: unknown): value is AppRoute {
-  if (!value || typeof value !== 'object') return false;
-
-  const route = value as {
-    screen?: unknown;
-    generation?: unknown;
-    keywordId?: unknown;
-    video?: unknown;
-    returnTo?: unknown;
-  };
-
-  if (route.screen === 'player') {
-    return isFeedVideo(route.video) && isContentRoute(route.returnTo);
-  }
-
-  if (!isGeneration(route.generation)) return false;
-
-  if (route.screen === 'feed' || route.screen === 'ranking') return true;
-  if (route.screen === 'keyword') {
-    return isPositiveInteger(route.keywordId);
-  }
-
-  return false;
-}
-
-function isContentRoute(value: unknown): value is ContentRoute {
-  if (!value || typeof value !== 'object') return false;
-
-  const route = value as {
-    screen?: unknown;
-    generation?: unknown;
-    keywordId?: unknown;
-  };
-  if (!isGeneration(route.generation)) return false;
-  if (route.screen === 'feed' || route.screen === 'ranking') return true;
-
-  return (
-    route.screen === 'keyword' &&
-    isPositiveInteger(route.keywordId)
+function replaceRouteInHistory(route: AppRoute, scrollY: number): void {
+  window.history.replaceState(
+    createRouteHistoryEntry(route, scrollY),
+    '',
+    toRouteHash(route),
   );
 }
 
-function isGeneration(value: unknown): value is Generation {
-  return value === 'TEEN' || value === 'TWENTY';
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
-
-function isFeedVideo(value: unknown): value is FeedVideo {
-  if (!value || typeof value !== 'object') return false;
-
-  const video = value as Partial<FeedVideo>;
-  return (
-    typeof video.videoId === 'string' &&
-    typeof video.title === 'string' &&
-    typeof video.channelName === 'string' &&
-    typeof video.keyword === 'string' &&
-    Number.isSafeInteger(video.keywordId)
+function pushRouteToHistory(route: AppRoute, scrollY: number): void {
+  window.history.pushState(
+    createRouteHistoryEntry(route, scrollY),
+    '',
+    toRouteHash(route),
   );
 }
 

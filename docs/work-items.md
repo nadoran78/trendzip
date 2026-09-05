@@ -28,8 +28,8 @@
 - 상태: IN_PROGRESS
 - 브랜치: codex/appintoss-003-webview-trend-data
 - 시작일: 2026-09-03
-- 마지막 갱신: 2026-09-04
-- 다음 행동: QR 실기기에서 재시도해 Worker BFF 피드·랭킹·키워드 상세 표시를 확인하고, 인라인 재생·뒤로 가기를 검증한다.
+- 마지막 갱신: 2026-09-05
+- 다음 행동: 피드 스크롤 위치가 간헐적으로 top으로 복귀하는 원인을 진단하고, history 저장값과 iOS WebView 내부 복원 타이밍이 충돌하지 않도록 보정한다.
 
 #### 목적
 
@@ -88,6 +88,8 @@
 - 앱인토스 lint·typecheck·test·bundle build를 루트 `dev/verify`와 GitHub Actions CI에 포함했다.
 - 로컬 mock BFF와 AIT Devtools의 390px 화면에서 피드·랭킹·상세·플레이어 진입·닫기 복귀를 확인했다.
 - 실제 QR 요청 Origin이 `https://trendzip.private-apps.tossmini.com`임을 Worker tail로 확인했다. 허용 목록에 추가해 Worker를 재배포했고, 해당 Origin에서 키워드 API `200`과 정확한 CORS 헤더를 확인했다.
+- 플레이어 닫기 시 iframe을 먼저 분리하고 두 번의 animation frame 뒤에 기존 history 복귀를 호출하도록 보정했다. 중복 닫기 입력을 막고 scheduler의 실행·취소 순서를 단위 테스트로 검증했다.
+- route와 `scrollY`를 함께 history entry로 저장하고, `popstate`의 동기 `scrollTo`를 제거했다. 이전 화면은 React commit 뒤 animation frame에서 저장 위치로 복원하며, 브라우저 자동 복원은 `manual`로 전환해 충돌을 막는다. 구형 history route state·hash URL fallback과 scroll scheduler를 단위 테스트로 검증했다.
 
 #### 검증
 
@@ -96,7 +98,10 @@
 - 저장소: `./dev/verify --quick` 통과
 - 디자인 검증: PASS (로컬 mock BFF, AIT Devtools 390px 피드·랭킹·상세·플레이어 전환)
 - 부분 확인: `.ait` 업로드·테스트 푸시와 QR 실기기 Worker 요청 도달, 실기기 Origin CORS 응답까지 확인
-- 미확인: 수정된 Worker에서 QR 실기기의 실제 피드·랭킹·상세 표시, YouTube 인라인 재생·전체화면 복귀와 토스 앱 뒤로 가기
+- 자동 검증: `apps-in-toss` lint·typecheck·test 12건·`.ait` bundle build 통과
+- 테스트 푸시: `20260905-5` (`01a06f6e-8668-7fbb-822e-39b4d25d89c4`) 콘솔 컴파일과 테스트 푸시 완료
+- 부분 검증: 재생 중 닫기 뒤 간헐적 흰 화면이 개선됨
+- 미확인: 저장 history state가 `scrollY: 0`으로 fallback 되는 경우와 저장값을 iOS WebView가 나중에 top으로 덮는 경우를 구분하는 진단, 피드 중간·하단 카드의 재생 중 닫기 5회 이상에서 일관된 기존 스크롤 위치 복귀, YouTube 전체화면 복귀 후 닫기와 토스 앱 뒤로 가기
 
 #### 인계 메모
 
