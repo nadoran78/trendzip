@@ -1,38 +1,66 @@
 # Trendzip 앱인토스 WebView
 
-앱인토스 콘솔의 `appName=trendzip`에 연결할 SDK 3.x WebView 프로젝트다. 공개 웹
-`frontend/`와 분리해 관리하며, 첫 단계에서는 YouTube 공식 iframe의 앱 내부 재생만
-검증한다.
+앱인토스 콘솔의 `appName=trendzip`에 연결하는 SDK 3.x WebView 프로젝트다. 공개 웹 `frontend/`와 별도로 번들하며, 세대별 피드·키워드 랭킹·키워드 상세의 읽기 요청은 Cloudflare Worker BFF만 통과한다.
+
+```text
+Apps in Toss WebView
+  -> https://app-api-trendzip.nadoran.com
+  -> Cloudflare Worker BFF
+  -> Cloudflare Access Service Token
+  -> protected Spring Boot API
+```
+
+- 앱 번들에는 원본 API URL, `CF-Access-*` 헤더, Service Token을 넣지 않는다.
+- BFF URL은 공개값이며 production 번들은 `VITE_APPINTOSS_BFF_URL`로 `app-api-trendzip.nadoran.com`을 사용한다.
+- 영상은 검증된 YouTube video ID로 만든 공식 iframe에서 재생한다. 앱 코드에서 새 탭, 외부 브라우저, YouTube 앱 이동 API를 호출하지 않는다.
 
 ## 로컬 실행
 
+로컬에서는 앱과 Worker를 함께 실행해야 BFF CORS 경계까지 확인할 수 있다.
+
 ```bash
+# terminal 1
+cd workers/appintoss-bff
+cp .dev.vars.example .dev.vars
+# .dev.vars에 Worker 전용 CF_ACCESS_CLIENT_ID/CF_ACCESS_CLIENT_SECRET 입력
+npm run dev
+
+# terminal 2
 cd apps-in-toss
+cp .env.example .env.local
 npm run dev
 ```
 
-브라우저에서 표시되는 AIT Devtools로 iframe 로드, 재시도 화면과 모바일 폭을
-확인한다. 이 단계의 정적 영상은 WebView 호환성 확인용이며 운영 피드 API를 호출하지
-않는다.
+기본 조합은 Vite의 `http://localhost:5173`과 Wrangler의 `http://127.0.0.1:8787`이다. Worker `.dev.vars`의 `ALLOWED_ORIGINS`를 Vite Origin과 다르게 변경했다면 같은 값으로 맞춘다.
 
-## 번들 생성
+브라우저 AIT Devtools에서 다음을 확인한다.
+
+1. 10대·20대 전환 시 피드와 랭킹이 BFF에서 다시 조회되는지
+2. 랭킹 행·영상 카드·연관 키워드가 내부 화면 전환과 browser history로 이어지는지
+3. 요청 실패 시 오류 문구와 `다시 시도`가 표시되는지
+4. 영상이 미니앱 안의 공식 YouTube iframe에서 재생되는지
+
+로컬 브라우저 결과만으로 토스 WebView 동작을 확정하지 않는다. 번들 업로드 후 QR 테스트와 실제 토스 앱에서 인라인 재생, 뒤로 가기, Safe Area를 다시 확인한다.
+
+## 검사와 번들
 
 ```bash
+cd apps-in-toss
 npm run lint
+npm run typecheck
+npm test
 npm run build
 ```
 
-`build`는 TypeScript 검사, Vite 번들 생성, `ait build`를 차례로 실행해
-`trendzip.ait`를 만든다. `.ait`와 `dist/`는 Git에 포함하지 않는다.
+`build`는 TypeScript 검사, Vite production build, `ait build`를 차례로 실행해 `trendzip.ait`를 생성한다. `.ait`, `dist/`, `.env.local`, Worker `.dev.vars`는 Git에 포함하지 않는다.
 
-## 검증 범위
+루트 검증도 같은 검사를 실행한다.
 
-- iframe `src`는 검증된 11자리 YouTube video ID로 만든
-  `https://www.youtube.com/embed/<videoId>`만 사용한다.
-- 로드 실패나 제한 상황에서는 같은 화면에서 재시도한다. 외부 브라우저, 새 탭,
-  YouTube 앱 이동 fallback은 만들지 않는다.
-- 브라우저에서 iframe 문서가 로드된 것만으로 실제 토스 앱 재생을 보장하지 않는다.
-  `.ait` 업로드 후 QR 테스트와 실제 토스 앱에서 최종 확인한다.
+```bash
+./dev/verify --quick
+./dev/verify --full
+```
 
-앱인토스 출시 전체 구조와 CORS·Worker BFF 계획은
-[`docs/ops/appintoss-deployment.md`](../docs/ops/appintoss-deployment.md)를 따른다.
+## 운영 주소와 정책
+
+운영 BFF, CORS, Cloudflare Access Service Token, QR Origin 검증은 [Worker BFF 문서](../workers/appintoss-bff/README.md)를 따른다. 앱인토스 콘솔·SDK 3.x·심사 준비 전체는 [앱인토스 배포 문서](../docs/ops/appintoss-deployment.md)를 참조한다.

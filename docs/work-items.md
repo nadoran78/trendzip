@@ -23,17 +23,13 @@
 
 ## ACTIVE
 
-현재 활성 작업 없음.
-
-## READY
-
 ### APPINTOSS-003 앱인토스 WebView 트렌드 탐색 연동
 
-- 상태: READY
-- 브랜치: 미정
+- 상태: REVIEW
+- 브랜치: codex/appintoss-003-webview-trend-data
 - 시작일: 2026-09-03
-- 마지막 갱신: 2026-09-03
-- 다음 행동: 작업 브랜치를 만든 뒤 앱인토스 UI의 데이터 계약과 탐색 상태를 구현한다.
+- 마지막 갱신: 2026-09-06
+- 다음 행동: 변경분을 검토한 뒤 `develop`에 병합한다.
 
 #### 목적
 
@@ -65,7 +61,7 @@
 
 #### 사용자 실습
 
-- API client의 공통 오류 응답을 화면용 오류 상태로 변환하는 순수 함수를 타입·테스트와 함께 준비하고, 실제 구현은 사용자에게 남긴다.
+- 없음: 이번 작업은 사용자의 요청에 따라 오류 상태 변환을 포함한 전체 구현을 Codex가 완료한다.
 
 #### 완료 조건
 
@@ -83,6 +79,44 @@
 - `design/feed.jsx`
 - `design/trend.jsx`
 - `design/keyword.jsx`
+
+#### 진행 상황
+
+- 앱인토스 전용 API 타입·BFF client·사용자용 오류 변환과 단위 테스트를 추가했다. client는 `VITE_APPINTOSS_BFF_URL`만 사용하고 `CF-Access-*` 자격증명을 전송하지 않는다.
+- 정적 iframe 확인 화면을 10대·20대 피드, 키워드 랭킹, 키워드 상세, 관련 영상·키워드와 공식 YouTube iframe 재생 화면으로 교체했다.
+- hash와 `history.pushState`를 사용해 피드·랭킹·상세·플레이어 이동과 브라우저 뒤로 가기를 연결했고, 플레이어 닫기는 history로 직전 콘텐츠 화면에 복귀한다.
+- 앱인토스 lint·typecheck·test·bundle build를 루트 `dev/verify`와 GitHub Actions CI에 포함했다.
+- 로컬 mock BFF와 AIT Devtools의 390px 화면에서 피드·랭킹·상세·플레이어 진입·닫기 복귀를 확인했다.
+- 실제 QR 요청 Origin이 `https://trendzip.private-apps.tossmini.com`임을 Worker tail로 확인했다. 허용 목록에 추가해 Worker를 재배포했고, 해당 Origin에서 키워드 API `200`과 정확한 CORS 헤더를 확인했다.
+- 플레이어 닫기 시 iframe을 먼저 분리하고 두 번의 animation frame 뒤에 기존 history 복귀를 호출하도록 보정했다. 중복 닫기 입력을 막고 scheduler의 실행·취소 순서를 단위 테스트로 검증했다.
+- route와 `scrollY`를 함께 history entry로 저장하고, `popstate`의 동기 `scrollTo`를 제거했다. 이전 화면은 React commit 뒤 animation frame에서 저장 위치로 복원하며, 브라우저 자동 복원은 `manual`로 전환해 충돌을 막는다. 구형 history route state·hash URL fallback과 scroll scheduler를 단위 테스트로 검증했다.
+- 플레이어 전환 중에도 기존 콘텐츠 화면을 유지하고 fixed overlay만 교체하도록 변경했다. 스크롤 저장은 `window`와 문서 scroll root를 함께 확인하며, 플레이어 복귀 때 실제 위치가 iOS의 지연 reset으로 달라진 경우에만 240ms 내 한 번 재보정한다.
+- `preserveAspectRatio="none"`을 유지한 채 추세선의 원형 점을 non-scaling stroke 기반 이중 마커로 교체했다. 비균등 SVG 확대에서도 마커가 타원형으로 왜곡되지 않도록 했다.
+- 그래프 아래의 순위·날짜 목록을 제거하고, 포인터 X 좌표에서 가장 가까운 마커를 선택해 HTML 툴팁으로 전체 날짜와 순위를 보여주도록 변경했다. hover·tap과 키보드 방향키를 지원하며, 점이 많아도 marker hit area가 겹치지 않는다.
+
+#### 검증
+
+- 상태: PASS
+- `apps-in-toss`: `npm run lint`, `npm run typecheck`, `npm test` 6건·19 tests, `npm run build` 통과
+- 저장소: `./dev/verify --quick` 통과
+- 디자인 검증: PASS (로컬 mock BFF, AIT Devtools 390px 피드·랭킹·상세·플레이어 전환)
+- 부분 확인: `.ait` 업로드·테스트 푸시와 QR 실기기 Worker 요청 도달, 실기기 Origin CORS 응답까지 확인
+- 자동 검증: `apps-in-toss` lint·typecheck·test 19건·`.ait` bundle build 통과
+- 테스트 푸시: `20260905-5` (`01a06f6e-8668-7fbb-822e-39b4d25d89c4`) 콘솔 컴파일과 테스트 푸시 완료
+- 테스트 푸시: `20260905-6` (`01a07019-746e-726e-9125-6bce2494100e`) 콘솔 컴파일과 테스트 푸시, QR 실기기에서 플레이어 닫기 뒤 스크롤 복귀 정상 동작을 확인
+- 테스트 푸시: `20260905-7` (`01a0707e-dc34-735f-9bda-72ec298610e4`) 콘솔 컴파일과 테스트 푸시 완료. 키워드 상세 그래프 마커의 원형 렌더링 검증 대상
+- 테스트 푸시: `20260905-10` (`01a0709d-ad09-7110-ad10-b4a2a357e260`) 콘솔 컴파일과 테스트 푸시 완료. QR 실기기에서 그래프 마커 원형과 marker tap tooltip을 확인
+- 실기기 검증: 재생 중 닫기 뒤 간헐적 흰 화면이 재현되지 않았고, 피드 스크롤 위치가 기존 위치로 정상 복귀함
+- 실기기 검증: `20260905-10`에서 키워드 상세 추세 그래프의 원형 마커와 marker tap에 따른 날짜·순위 tooltip 표시를 확인함
+
+#### 인계 메모
+
+- Worker BFF의 허용 Origin은 실제 QR 요청 `https://trendzip.private-apps.tossmini.com`을 포함하도록 운영 재배포했다. SDK 공지의 `private-web.tossmini.com`도 함께 유지하며, 이후 QR 환경이 바뀌면 Worker tail의 실제 Origin을 우선 확인한다.
+- headless Chrome에서는 외부 YouTube iframe이 `about:blank`로 남아 실제 재생을 확인할 수 없었다. 기존 정적 화면의 iOS 인라인 재생 검증 결과를 대체하지 않으므로 QR 실기기 검증이 필요하다.
+
+## READY
+
+현재 준비된 작업 없음.
 
 ## LATER
 

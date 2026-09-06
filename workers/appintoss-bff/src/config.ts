@@ -102,7 +102,7 @@ function parseAllowedOrigins(value: string | undefined): ReadonlySet<string> | n
     try {
       const url = new URL(origin);
 
-      if (url.protocol !== "https:" || url.origin !== origin) {
+      if (!isAllowedOriginProtocol(url) || url.origin !== origin) {
         return null;
       }
     } catch {
@@ -111,6 +111,18 @@ function parseAllowedOrigins(value: string | undefined): ReadonlySet<string> | n
   }
 
   return new Set(origins);
+}
+
+function isAllowedOriginProtocol(url: URL): boolean {
+  if (url.protocol === "https:") {
+    return true;
+  }
+
+  return url.protocol === "http:" && isLoopbackHostname(url.hostname);
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
 }
 
 function parseBoundedInteger(

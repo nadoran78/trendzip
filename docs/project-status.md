@@ -1,12 +1,12 @@
 # 프로젝트 현재 상태
 
-- 마지막 갱신: 2026-09-03
+- 마지막 갱신: 2026-09-06
 - 현재 단계: 핵심 사용자 흐름 공개 배포 및 채널 확장 준비
-- 현재 집중 영역: Cloudflare Worker BFF 기반 앱인토스 WebView 트렌드 탐색 연동 준비
+- 현재 집중 영역: Cloudflare Worker BFF 기반 앱인토스 WebView 트렌드 탐색 구현 및 QR 실기기 검증
 
 ## 한 줄 상태
 
-백엔드의 트렌드 수집·저장·조회 API와 주요 화면이 공개됐고 Vercel Analytics와 GA4/GTM 운영 검증을 완료했다. 첫 승인 쇼츠를 YouTube에 수동 게시했으며, 앱인토스 전용 Worker BFF의 운영 검증을 마치고 실제 WebView 트렌드 탐색 화면 연동을 준비한다.
+백엔드의 트렌드 수집·저장·조회 API와 주요 화면이 공개됐고 Vercel Analytics와 GA4/GTM 운영 검증을 완료했다. 첫 승인 쇼츠를 YouTube에 수동 게시했으며, 앱인토스 전용 Worker BFF를 실제 WebView 피드·랭킹·키워드 상세 화면에 연결하고 QR 실기기 검증을 준비한다.
 
 ## 구현 현황
 
@@ -44,8 +44,15 @@
 ### 앱인토스
 
 - 구현됨: `apps-in-toss/` 독립 React/Vite WebView SDK `3.1.1` 프로젝트, AIT Devtools 연결과 `.ait` 번들 생성
-- 구현됨: 정적 검증용 YouTube 공식 iframe 화면, video ID 형식 제한, 로드 timeout·재시도 상태와 외부 브라우저 미이동 처리
+- 구현됨: Worker BFF 공개 URL만 사용하는 API client, 피드·키워드 목록·키워드 상세 계약, 네트워크·HTTP·응답 오류의 공통 재시도 상태
+- 구현됨: 10대·20대 피드, 키워드 랭킹·상세, 관련 영상·키워드, hash·browser history 기반 내부 탐색과 공식 YouTube iframe 재생 화면
 - 검증됨: 테스트 번들 `20260830-2`에서 `webView.allowsInlineMediaPlayback=true` 적용 뒤 iOS 토스 앱의 인라인 재생, 전체화면 `X` 복귀, 미니앱 뒤로 가기와 Safe Area를 확인했다.
+- 로컬 검증됨: mock BFF와 AIT Devtools 390px 화면에서 피드·랭킹·상세·플레이어 진입·닫기 복귀 및 콘솔 오류 없음을 확인했다.
+- 구현·운영 검증됨: iOS 토스 앱 QR 환경의 실제 Origin `https://trendzip.private-apps.tossmini.com`을 Worker CORS 허용 목록에 추가해 재배포했다. 해당 Origin의 키워드 API가 `200`과 정확한 `Access-Control-Allow-Origin` 헤더를 반환하는 것을 확인했다.
+- 구현됨: YouTube 재생 중 앱 우측 닫기 버튼을 누를 때 iframe을 먼저 제거하고 두 번의 animation frame 뒤에 history 복귀하도록 보정했다. 앱 라우트와 스크롤 위치를 history entry로 함께 저장하고, `popstate`의 동기 스크롤 이동 대신 화면 commit 뒤 animation frame에서 복원하도록 변경했다. iOS WebView의 영상 합성 레이어와 스크롤 이동이 이전 화면 재합성을 누락시키는 현상을 줄이기 위한 처리다.
+- 구현됨: 플레이어를 열어도 피드·랭킹·상세 콘텐츠를 unmount하지 않고 fixed overlay로 덮는다. 따라서 복귀 시 비동기 피드 로딩 화면에 저장 스크롤이 잘리는 조건을 제거했다. 실제 문서 스크롤 루트를 함께 읽고, 플레이어 복귀에만 iOS WebView의 지연된 top 초기화가 감지될 때 240ms 안에 한 번 재보정한다.
+- 검증됨: QR 실기기 테스트 번들 `20260905-6`에서 플레이어 닫기 뒤 간헐적 흰 화면이 재현되지 않았고, 피드 스크롤 위치가 기존 위치로 정상 복귀했다.
+- 구현·검증됨: 앱인토스 키워드 상세 SVG 그래프의 마커를 non-scaling stroke 기반 이중 마커로 바꾸고, 그래프 아래의 순위·날짜 목록을 가장 가까운 마커 선택 tooltip으로 교체했다. `preserveAspectRatio="none"`의 비균등 확대에도 점이 원형을 유지하며, HTML tooltip은 hover·tap·키보드로 날짜와 순위를 보여준다. 테스트 번들 `20260905-10`의 QR 실기기에서 원형 렌더링과 marker tap 동작을 확인했다.
 - 확인 필요: YouTube 공식 iframe의 내장 `YouTube에서 보기` 동작은 앱 코드의 외부 이동이 아니지만 YouTube 앱을 열 수 있다. 첫 심사 전 앱인토스 채널톡으로 심사 허용 여부를 확인한다.
 
 ### 콘텐츠 유통
@@ -78,7 +85,8 @@
 - 구현됨: 특정 Vercel Service Token만 허용하는 Cloudflare Access 기반 운영 API 보호
 - 일부 구현됨: 맥미니 수동 배포 절차는 있으나 자동 배포 workflow는 없음
 - 구현·운영 검증됨: `APPINTOSS-002`의 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com` Custom Domain에 배포하고, Worker 전용 Access Service Token과 원본 API의 `Service Auth` 정책을 연결했다. Vercel을 경유하지 않는 세 읽기 전용 API는 토스 운영·QR Origin에서 `200`을 반환하며, 비허용 Origin CORS 미반환·비허용 메서드 `405`·원본 API 직접 접근 `401`을 확인했다.
-- 준비됨: `APPINTOSS-003`에서 앱인토스 WebView의 실제 피드·랭킹·키워드 상세 화면을 Worker BFF 호출로 연결한다.
+- 구현됨: `APPINTOSS-003`에서 앱인토스 WebView의 실제 피드·랭킹·키워드 상세 화면을 Worker BFF 호출로 연결했다.
+- 구현됨: 앱인토스 WebView의 lint·typecheck·test·bundle build를 루트 통합 검증과 GitHub Actions CI에 포함했다.
 
 ### 테스트 및 자동화
 
@@ -89,6 +97,7 @@
 - 구현됨: pull request와 `develop` push용 GitHub Actions CI
 - 구현됨: 미디어 모듈 타입 검사와 fixture 테스트를 로컬 통합 검증 및 GitHub Actions CI에 포함
 - 구현됨: 앱인토스 Worker의 타입 검사와 allowlist·CORS·Access 헤더·cache·timeout 단위 테스트를 로컬 통합 검증 및 GitHub Actions CI에 포함
+- 구현됨: 앱인토스 WebView의 lint·typecheck·API client 테스트와 `.ait` bundle build를 로컬 통합 검증 및 GitHub Actions CI에 포함
 - 미구현: OpenAPI와 프론트엔드 타입의 자동 계약 검증
 
 ### 문서화
@@ -126,6 +135,7 @@
 - 첫 운영 워터마크 포함 검수본은 로컬에서 생성·자동 검증했고 운영 DB에도 V8 migration을 배포했다. 이 결과물은 공개·등록 대상으로 사용하지 않는다. 기존 WAV를 재사용해 내부 표기가 없는 `1.0x` `PUBLIC_CANDIDATE` 렌더(`2026-08-29T05-49-36-784Z-public`, artifact hash `81cb6f7ff9294674fd286ace6872e3d4926e01efb0ee118c667823e8da44f435`)를 만들었고, 파일 hash·영상 규격을 확인했다. 이 아티팩트는 속도 정책 변경으로 등록하지 않는다. 현재 공개 후보는 기존 WAV를 `1.3x`로 동기화한 `2026-08-29T06-18-51-883Z-public`(artifact hash `ee290c3864954447484aaf3003c0bb014ad50966e19571547306fe02e9ebe678)이며, 39.595초·1080x1920·30fps·H.264·AAC와 내부 표기 없는 대표 장면을 확인했다. 사용자의 전체 재생 검수와 승인, YouTube 수동 게시까지 완료했다.
 - 실제 크롤링 검증은 YouTube, 네이버 DataLab, Gemini API quota를 소비한다.
 - PWA 설치 메뉴와 홈 화면 아이콘 표현은 브라우저와 OS별로 달라 Android 실기기 동작은 아직 확인하지 못했다.
+- 앱인토스 실제 트렌드 화면은 local mock BFF와 AIT Devtools, QR 실기기에서 검증했다. QR 실기기 요청의 실제 Origin이 SDK 공지의 `private-web.tossmini.com`과 달리 `private-apps.tossmini.com`으로 관측됐고, Worker 허용 목록에 두 정확한 Origin을 모두 반영했다. 재생 중 닫기에서는 iOS WebView iframe 합성 문제를 줄이기 위해 iframe 제거 뒤 두 frame을 기다린다. `20260905-5`에서 흰 화면은 개선됐고, 이후 복귀 위치 불안정은 플레이어 전환 때 피드가 unmount되어 로딩 화면으로 다시 시작하는 구조와 충돌할 가능성이 확인됐다. 콘텐츠를 overlay 아래에 유지하고, 실제 스크롤 루트를 저장하며 iOS의 지연 reset만 제한적으로 재보정한 `20260905-6`에서 흰 화면과 스크롤 복귀를 실기기로 확인했다.
 
 ## 로컬 실행
 

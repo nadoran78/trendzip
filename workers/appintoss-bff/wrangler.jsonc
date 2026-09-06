@@ -13,7 +13,7 @@
   ],
   "vars": {
     "API_BASE_URL": "https://api-trendzip.nadoran.com",
-    "ALLOWED_ORIGINS": "https://trendzip.web.tossmini.com,https://trendzip.private-web.tossmini.com",
+    "ALLOWED_ORIGINS": "https://trendzip.web.tossmini.com,https://trendzip.private-web.tossmini.com,https://trendzip.private-apps.tossmini.com",
     "REQUEST_TIMEOUT_MS": "8000",
     "CACHE_TTL_SECONDS": "30"
   },

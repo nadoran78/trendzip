@@ -104,19 +104,21 @@ URL로 만들고, 10초 안에 iframe 문서를 불러오지 못하면 외부 �
 
 ### 4. CORS와 보안 경계 적용
 
-확정된 `appName=trendzip` 기준으로 Cloudflare Worker BFF의 운영 허용 Origin을 아래 두 개로 제한한다.
+확정된 `appName=trendzip` 기준으로 Cloudflare Worker BFF의 운영 허용 Origin을 아래 세 개로 제한한다.
 
 ```text
 https://trendzip.web.tossmini.com
 https://trendzip.private-web.tossmini.com
+https://trendzip.private-apps.tossmini.com
 ```
 
+- 앱인토스 SDK 3.x 공지는 QR 테스트 Origin으로 `private-web.tossmini.com`을 안내한다. 다만 2026-09-04 iOS 토스 앱 QR 테스트의 실제 요청은 `private-apps.tossmini.com`에서 발생했다. 둘 다 해당 `appName`의 정확한 Origin이므로 허용 목록에 유지한다. 새 테스트 환경에서 도메인이 달라지면 `wrangler tail --format json`의 `event.request.headers.origin`을 우선 기준으로 삼고, 와일드카드 Origin은 사용하지 않는다.
 - `Access-Control-Allow-Origin`은 요청 Origin을 정확히 검증한 뒤에만 반환한다. `Origin`이 없거나 허용 목록 밖이면 CORS 헤더를 추가하지 않는다.
 - CORS는 브라우저 정책일 뿐 API 인증 수단이 아니므로, Worker BFF는 공개 데이터만 제공한다. 비로그인 앱인토스 단계에서는 외부 도구의 직접 호출을 완전히 막을 수 없음을 전제로 한다.
 - Cloudflare Access Service Token, Gemini·YouTube·DB 비밀정보, Vercel 환경변수는 앱 번들과 `.ait` 파일에 포함하지 않는다. Worker Secret은 Cloudflare Dashboard·Wrangler Secret 명령으로만 등록한다.
 - 앱인토스 WebView는 보호된 Spring Boot API를 직접 호출하지 않는다.
 - 캐시는 허용된 공개 `GET`의 성공 payload만 저장한다. CORS 헤더는 캐시 조회 뒤 응답 직전에 붙이고, 이 방식을 쓰지 않을 때만 `Vary: Origin`을 설정한다. 오류·비허용 Origin·향후 인증 응답은 캐시하지 않는다.
-- 로컬 AIT Devtools 검증은 운영 Worker Origin 목록을 `localhost`로 넓히지 않는다. 로컬 Worker와 앱의 개발 환경을 별도로 실행하고, 운영 Worker에는 위 두 토스 Origin만 유지한다.
+- 로컬 AIT Devtools 검증은 운영 Worker Origin 목록을 `localhost`로 넓히지 않는다. 로컬 Worker와 앱의 개발 환경을 별도로 실행하고, 운영 Worker에는 위 세 토스 Origin만 유지한다.
 
 ### 5. 앱인토스 트래픽과 행동 분석 적용
 
@@ -151,7 +153,7 @@ https://trendzip.private-web.tossmini.com
 
 - iOS·Android 실제 토스 앱에서 네트워크, 폰트, Safe Area, 뒤로 가기와 YouTube iframe 인라인 재생·닫기를 확인한다.
 - `.ait` 파일을 콘솔에 업로드하고 QR 코드로 실제 토스 앱에서 같은 흐름을 확인한다.
-- QR 테스트 Origin `https://trendzip.private-web.tossmini.com`의 CORS와 실제 출시 Origin `https://trendzip.web.tossmini.com`의 CORS를 각각 확인하고, Worker 요청이 Vercel이 아닌 Custom Domain으로만 향하는지 확인한다.
+- QR 테스트에서는 실제 `Origin`을 `wrangler tail --format json`으로 먼저 확인한 뒤, 현재 관측된 `https://trendzip.private-apps.tossmini.com`과 공지에 명시된 `https://trendzip.private-web.tossmini.com`의 CORS를 각각 확인한다. 실제 출시 Origin `https://trendzip.web.tossmini.com`도 함께 확인하고, Worker 요청이 Vercel이 아닌 Custom Domain으로만 향하는지 확인한다.
 - Cloudflare Worker 로그에서 API 오류·cache status·사용량을 확인하고, 사용량 한도 상황에서도 보호된 API가 직접 노출되지 않는지 확인한다. Workers Free 한도 초과는 앱이 통제한 오류가 아닐 수 있음을 운영 절차에 기록한다.
 - 앱인토스 WebView에서 `localStorage`·IndexedDB를 새로 사용한다면 QR 테스트와 출시 환경의 저장소가 공유되지 않는 점을 고려한다.
 - 앱인토스 콘솔·SDK 분석은 AIT Devtools와 QR 환경에서 집계되지 않을 수 있으므로, 라이브 출시 다음 날부터 실제 지표·이벤트 수집을 확인한다.

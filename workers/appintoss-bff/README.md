@@ -58,7 +58,7 @@ npx wrangler secret put CF_ACCESS_CLIENT_SECRET
 
 ```bash
 curl -i \
-  -H 'Origin: https://trendzip.private-web.tossmini.com' \
+  -H 'Origin: https://trendzip.private-apps.tossmini.com' \
   'https://app-api-trendzip.nadoran.com/api/feed?generation=TEEN'
 
 curl -i \
@@ -70,3 +70,5 @@ curl -i -X POST \
 ```
 
 Cloudflare Dashboard에서 Worker의 요청·오류·CPU와 Cache API hit을 확인한다. Worker는 공개 읽기 데이터만 제공하므로 CORS를 인증 수단으로 해석하지 않는다.
+
+앱인토스 공지의 QR 테스트 Origin은 `private-web.tossmini.com`이지만, 2026-09-04 iOS 토스 앱 QR 테스트에서는 실제 요청 Origin이 `private-apps.tossmini.com`으로 관측됐다. 운영 `ALLOWED_ORIGINS`에는 두 정확한 Origin을 모두 유지하고, 새 SDK 또는 QR 테스트 환경에서는 `wrangler tail --format json`으로 실제 `event.request.headers.origin`을 다시 확인한다.
