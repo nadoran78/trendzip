@@ -5,7 +5,7 @@ import type { Env } from "../src/types";
 
 const baseEnv: Env = {
   API_BASE_URL: "https://api-trendzip.nadoran.com",
-  ALLOWED_ORIGINS: "https://trendzip.web.tossmini.com",
+  ALLOWED_ORIGINS: "https://trendzip.apps.tossmini.com",
   CACHE_TTL_SECONDS: "30",
   CF_ACCESS_CLIENT_ID: "worker-client-id",
   CF_ACCESS_CLIENT_SECRET: "worker-client-secret",

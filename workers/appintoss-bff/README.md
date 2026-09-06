@@ -13,7 +13,7 @@ Apps in Toss WebView
 ```
 
 - 허용 경로: `GET /api/feed?generation=TEEN|TWENTY`, `GET /api/keywords?generation=TEEN|TWENTY`, `GET /api/keywords/{id}/explain`
-- 허용 Origin: 실제 서비스와 QR 테스트용 `trendzip` Origin 두 개
+- 허용 Origin: 실제 서비스 `https://trendzip.apps.tossmini.com`, QR 테스트 `https://trendzip.private-apps.tossmini.com`
 - Worker는 클라이언트의 `Cookie`, `Authorization`, `Host`, `CF-Access-*` 헤더를 원본으로 전달하지 않는다.
 - Cache API에는 2xx 공개 응답만 30초 동안 저장한다. CORS 헤더는 캐시를 읽은 뒤에 붙인다.
 - `workers.dev` 주소는 비활성화한다. 운영 공개 주소는 `app-api-trendzip.nadoran.com`뿐이다.
@@ -58,6 +58,10 @@ npx wrangler secret put CF_ACCESS_CLIENT_SECRET
 
 ```bash
 curl -i \
+  -H 'Origin: https://trendzip.apps.tossmini.com' \
+  'https://app-api-trendzip.nadoran.com/api/feed?generation=TEEN'
+
+curl -i \
   -H 'Origin: https://trendzip.private-apps.tossmini.com' \
   'https://app-api-trendzip.nadoran.com/api/feed?generation=TEEN'
 
@@ -71,4 +75,4 @@ curl -i -X POST \
 
 Cloudflare Dashboard에서 Worker의 요청·오류·CPU와 Cache API hit을 확인한다. Worker는 공개 읽기 데이터만 제공하므로 CORS를 인증 수단으로 해석하지 않는다.
 
-앱인토스 공지의 QR 테스트 Origin은 `private-web.tossmini.com`이지만, 2026-09-04 iOS 토스 앱 QR 테스트에서는 실제 요청 Origin이 `private-apps.tossmini.com`으로 관측됐다. 운영 `ALLOWED_ORIGINS`에는 두 정확한 Origin을 모두 유지하고, 새 SDK 또는 QR 테스트 환경에서는 `wrangler tail --format json`으로 실제 `event.request.headers.origin`을 다시 확인한다.
+2026-08-25 앱인토스 공지 기준 SDK 3.x의 정식 서비스 Origin은 `apps.tossmini.com`, QR 테스트 Origin은 `private-apps.tossmini.com`이다. 운영 `ALLOWED_ORIGINS`에는 이 두 정확한 Origin만 유지하고, 새 SDK 또는 테스트 환경에서는 `wrangler tail --format json`의 `event.request.headers.origin`을 다시 확인한다.

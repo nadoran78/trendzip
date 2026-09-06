@@ -51,3 +51,6 @@ media/.remotion/
 
 # Excercise
 excercise/**
+
+# Local Apps in Toss registration preview captures
+apps-in-toss/preview/

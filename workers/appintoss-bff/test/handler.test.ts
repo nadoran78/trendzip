@@ -4,9 +4,10 @@ import { handleRequest } from "../src/handler";
 import type { Env, ResponseCache, WorkerRuntime } from "../src/types";
 
 const API_BASE_URL = "https://api-trendzip.nadoran.com";
-const PRIMARY_ORIGIN = "https://trendzip.web.tossmini.com";
-const PRIVATE_WEB_ORIGIN = "https://trendzip.private-web.tossmini.com";
+const SERVICE_ORIGIN = "https://trendzip.apps.tossmini.com";
 const PRIVATE_APPS_ORIGIN = "https://trendzip.private-apps.tossmini.com";
+const LEGACY_SERVICE_ORIGIN = "https://trendzip.web.tossmini.com";
+const LEGACY_PRIVATE_WEB_ORIGIN = "https://trendzip.private-web.tossmini.com";
 
 describe("appintoss BFF", () => {
   it("forwards only an allowed read request with Worker-owned Access headers", async () => {
@@ -19,7 +20,7 @@ describe("appintoss BFF", () => {
           "CF-Access-Client-Id": "client-id",
           "CF-Access-Client-Secret": "client-secret",
           Cookie: "session=client-cookie",
-          Origin: PRIMARY_ORIGIN,
+          Origin: SERVICE_ORIGIN,
         },
       }),
       createEnv(),
@@ -37,7 +38,7 @@ describe("appintoss BFF", () => {
     }
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(PRIMARY_ORIGIN);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(SERVICE_ORIGIN);
     expect(upstreamRequests).toHaveLength(1);
     expect(upstreamRequest.url).toBe(`${API_BASE_URL}/api/feed?generation=TEEN`);
     expect(upstreamRequest.headers.get("Accept")).toBe("application/json");
@@ -90,15 +91,15 @@ describe("appintoss BFF", () => {
     expect(requestCount).toBe(0);
   });
 
-  it("returns CORS headers only for Apps in Toss service and QR origins", async () => {
+  it("returns CORS headers only for current Apps in Toss service and QR origins", async () => {
     const { context } = createExecutionContext();
     const runtime = createRuntime(async () =>
       jsonResponse({ success: true, data: { generation: "TEEN" }, error: null }),
     );
 
-    const privateWebResponse = await handleRequest(
+    const serviceResponse = await handleRequest(
       createRequest("/api/feed?generation=TEEN", {
-        headers: { Origin: PRIVATE_WEB_ORIGIN },
+        headers: { Origin: SERVICE_ORIGIN },
       }),
       createEnv(),
       context,
@@ -120,11 +121,29 @@ describe("appintoss BFF", () => {
       context,
       runtime,
     );
+    const legacyServiceResponse = await handleRequest(
+      createRequest("/api/feed?generation=TEEN", {
+        headers: { Origin: LEGACY_SERVICE_ORIGIN },
+      }),
+      createEnv(),
+      context,
+      runtime,
+    );
+    const legacyPrivateWebResponse = await handleRequest(
+      createRequest("/api/feed?generation=TEEN", {
+        headers: { Origin: LEGACY_PRIVATE_WEB_ORIGIN },
+      }),
+      createEnv(),
+      context,
+      runtime,
+    );
 
-    expect(privateWebResponse.headers.get("Access-Control-Allow-Origin")).toBe(PRIVATE_WEB_ORIGIN);
+    expect(serviceResponse.headers.get("Access-Control-Allow-Origin")).toBe(SERVICE_ORIGIN);
     expect(privateAppsResponse.headers.get("Access-Control-Allow-Origin")).toBe(PRIVATE_APPS_ORIGIN);
     expect(privateAppsResponse.headers.get("Vary")).toContain("Origin");
     expect(rejectedOriginResponse.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(legacyServiceResponse.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(legacyPrivateWebResponse.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
   it("handles only valid GET preflight requests without calling the upstream", async () => {
@@ -139,7 +158,7 @@ describe("appintoss BFF", () => {
       createRequest("/api/keywords?generation=TWENTY", {
         headers: {
           "Access-Control-Request-Method": "GET",
-          Origin: PRIMARY_ORIGIN,
+          Origin: SERVICE_ORIGIN,
         },
         method: "OPTIONS",
       }),
@@ -151,7 +170,7 @@ describe("appintoss BFF", () => {
       createRequest("/api/feed?generation=TEEN", {
         headers: {
           "Access-Control-Request-Method": "POST",
-          Origin: PRIMARY_ORIGIN,
+          Origin: SERVICE_ORIGIN,
         },
         method: "OPTIONS",
       }),
@@ -162,9 +181,9 @@ describe("appintoss BFF", () => {
 
     expect(response.status).toBe(204);
     expect(response.headers.get("Access-Control-Allow-Methods")).toBe("GET, OPTIONS");
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(PRIMARY_ORIGIN);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(SERVICE_ORIGIN);
     expect(invalidMethodResponse.status).toBe(400);
-    expect(invalidMethodResponse.headers.get("Access-Control-Allow-Origin")).toBe(PRIMARY_ORIGIN);
+    expect(invalidMethodResponse.headers.get("Access-Control-Allow-Origin")).toBe(SERVICE_ORIGIN);
     expect(requestCount).toBe(0);
   });
 
@@ -182,7 +201,7 @@ describe("appintoss BFF", () => {
 
     const firstResponse = await handleRequest(
       createRequest("/api/feed?generation=TEEN", {
-        headers: { Origin: PRIMARY_ORIGIN },
+        headers: { Origin: SERVICE_ORIGIN },
       }),
       createEnv(),
       firstContext.context,
@@ -308,7 +327,7 @@ describe("appintoss BFF", () => {
 
 function createEnv(overrides: Partial<Env> = {}): Env {
   return {
-    ALLOWED_ORIGINS: `${PRIMARY_ORIGIN},${PRIVATE_WEB_ORIGIN},${PRIVATE_APPS_ORIGIN}`,
+    ALLOWED_ORIGINS: `${SERVICE_ORIGIN},${PRIVATE_APPS_ORIGIN}`,
     API_BASE_URL,
     CACHE_TTL_SECONDS: "30",
     CF_ACCESS_CLIENT_ID: "worker-client-id",

@@ -23,16 +23,14 @@
 
 ## ACTIVE
 
-현재 진행 중 작업 없음.
-
-## READY
-
 ### APPINTOSS-004 앱인토스 심사 제출 요건 확정
 
-- 상태: READY
-- 브랜치: 미정
+- 상태: IN_PROGRESS
+- 브랜치: develop
 - 등록일: 2026-09-06
-- 다음 행동: 앱인토스 콘솔의 제출 항목과 제휴 약관 동의 경로를 읽기 전용으로 확인한다.
+- 시작일: 2026-09-06
+- 마지막 갱신: 2026-09-06
+- 다음 행동: 출시된 미니앱에서 Worker CORS 복구 뒤 피드·랭킹·키워드 상세 데이터 로드를 확인하고, 연령·고객 고지·YouTube iframe 관련 잔여 운영 결정을 정리한다.
 
 #### 목적
 
@@ -43,7 +41,7 @@
 - 콘솔의 표시 이름·아이콘·기본 색상·카테고리·서비스 소개·검색 키워드·고객 문의 채널·개인정보처리방침 URL을 현재 웹 서비스와 대조한다.
 - 제휴 약관 동의의 위치와 전제 조건을 콘솔 또는 공식 지원 채널에서 확인하고, 즉시 처리 가능한 항목과 운영자 판단이 필요한 항목을 분리한다.
 - YouTube 공식 iframe의 내장 `YouTube에서 보기` 동작이 심사 범위에서 허용되는지 앱인토스 채널톡에 확인하고 답변을 보관한다.
-- 실제 출시 Origin `https://trendzip.web.tossmini.com`의 Worker BFF CORS와 공개 읽기 API를 재검증할 최종 체크리스트를 만든다.
+- 실제 출시 Origin `https://trendzip.apps.tossmini.com`의 Worker BFF CORS와 공개 읽기 API를 재검증할 최종 체크리스트를 만든다.
 - 심사 제출 직전 `.ait` 재빌드·테스트 푸시·iOS 실기기 회귀 검증 절차와 제출 메모 초안을 정리한다.
 
 #### 제외 범위
@@ -56,6 +54,34 @@
 - 제출 항목별 완료·미완료·담당자 상태와 근거 링크가 문서화된다.
 - 약관과 YouTube iframe 외부 이동에 대한 확인 경로가 결정된다.
 - 출시 Origin과 실기기 최종 회귀 검증 절차가 재현 가능하게 정리된다.
+
+#### 진행 상황
+
+- 워크스페이스 대표관리자의 제휴 약관 동의와 `20260905-10` 초기 번들 검수 `APPROVED` 뒤, 2026-09-06에 첫 정식 출시가 완료됐다. 콘솔 상태는 `OPEN`이고 라이브 번들은 `20260905-10`이다.
+- 출시 뒤 2026-08-25 SDK Origin 전환으로 새 정식 Origin `https://trendzip.apps.tossmini.com`이 기존 Worker allowlist에 없음을 확인했다.
+- Worker `f0b99b6b-af6e-4247-8792-f1a54b759814`에 정식 서비스·QR 테스트 Origin 두 개만 허용하도록 재배포했다. 새 정식 Origin의 preflight와 세 읽기 API CORS는 통과했고, 구 Origin은 CORS 헤더를 받지 않는다.
+- 조사 결과와 제출 순서는 `docs/ops/appintoss-submission-checklist.md`에 기록했다.
+
+#### 검증
+
+- 상태: REVIEW
+- 콘솔 읽기 전용 조회: 앱 정보·메타 검토·출시 판정·번들·라이브 버전·번들 검수 요청 상태 확인
+- Worker BFF: 새 정식 Origin `https://trendzip.apps.tossmini.com`의 `OPTIONS /api/feed` `204`, `GET /api/feed`, `GET /api/keywords`, `GET /api/keywords/252/explain` `200`과 정확한 CORS 헤더 확인. QR Origin도 `200`, 구 Origin은 CORS 헤더 미반환 확인.
+
+#### 관련 코드
+
+- `apps-in-toss/apps-in-toss.config.ts`
+- `workers/appintoss-bff/src/handler.ts`
+- `docs/ops/appintoss-submission-checklist.md`
+
+#### 인계 메모
+
+- 제휴 약관 동의와 정식 출시·번들 검수 요청은 사용자 명시 승인 없이는 실행하지 않는다.
+- Worker CORS 설정만 바뀌었으므로 `.ait` 재빌드·재출시 없이 즉시 반영됐다. 출시된 토스 앱의 실제 데이터 로드 확인이 남아 있다.
+
+## READY
+
+현재 준비된 작업 없음.
 
 ## LATER
 
