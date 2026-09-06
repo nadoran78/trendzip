@@ -70,16 +70,16 @@ AIT Devtools·QR 테스트와 실제 출시 환경은 서로 다른 실행 환�
 - iframe 재생이 실패하면 Worker BFF·피드 화면 이식을 진행하지 않고 앱인토스 채널톡 확인 또는 기능 범위 변경을 결정한다.
 
 현재 `apps-in-toss/`에는 WebView SDK `3.1.1`, AIT Devtools, `appName=trendzip`과
-정적 검증용 YouTube iframe 화면을 구현했다. 이 화면은 11자리 video ID만 embed
-URL로 만들고, 10초 안에 iframe 문서를 불러오지 못하면 외부 이동 없이 재시도 상태를
-표시한다. iOS 인라인 재생을 위해 `webView.allowsInlineMediaPlayback=true`를 설정했고,
-`npm run build`로 `trendzip.ait` 생성까지 확인했다. 실제 iOS 토스 앱에서 인라인 재생,
-전체화면 `X` 복귀, 미니앱 뒤로 가기와 Safe Area도 확인했다.
+Worker BFF 기반 피드·랭킹·키워드 상세·관련 콘텐츠 탐색을 구현했다. 이 앱은 검증된
+11자리 video ID만 YouTube embed URL로 만들고, iframe 문서를 불러오지 못하면 외부
+이동 없이 재시도 상태를 표시한다. iOS 인라인 재생을 위해
+`webView.allowsInlineMediaPlayback=true`를 설정했고, `npm run build`로 `trendzip.ait`
+생성까지 확인했다. 실제 iOS 토스 앱에서 인라인 재생, 전체화면 `X` 복귀, 미니앱 뒤로
+가기, Safe Area, 피드 스크롤 복귀와 그래프 marker tap tooltip을 확인했다.
 
-테스트 번들 `20260830-1`은 콘솔에서 SDK `3.1.1` 컴파일 상태 `CREATED`를 확인했고,
-요청자 계정으로 테스트 푸시를 보냈다. 전체화면 재생이 확인된 `20260830-1` 뒤에
-인라인 재생 설정을 추가한 `20260830-2`도 테스트 푸시했다. 이 상태는 테스트 전용이며
-심사 제출·정식 출시와 무관하다.
+테스트 번들 `20260905-10`은 콘솔에서 SDK `3.1.1` 컴파일 상태 `CREATED`를 확인했고,
+요청자 계정으로 테스트 푸시했다. 이 상태는 테스트 전용이며 심사 제출·정식 출시와
+무관하다.
 
 ### 2. 앱인토스 전용 WebView 프로젝트 초기화
 

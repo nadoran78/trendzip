@@ -2,11 +2,11 @@
 
 - 마지막 갱신: 2026-09-06
 - 현재 단계: 핵심 사용자 흐름 공개 배포 및 채널 확장 준비
-- 현재 집중 영역: Cloudflare Worker BFF 기반 앱인토스 WebView 트렌드 탐색 구현 및 QR 실기기 검증
+- 현재 집중 영역: 앱인토스 심사 제출 요건과 운영자 설정 확정
 
 ## 한 줄 상태
 
-백엔드의 트렌드 수집·저장·조회 API와 주요 화면이 공개됐고 Vercel Analytics와 GA4/GTM 운영 검증을 완료했다. 첫 승인 쇼츠를 YouTube에 수동 게시했으며, 앱인토스 전용 Worker BFF를 실제 WebView 피드·랭킹·키워드 상세 화면에 연결하고 QR 실기기 검증을 준비한다.
+백엔드의 트렌드 수집·저장·조회 API와 주요 화면이 공개됐고 Vercel Analytics와 GA4/GTM 운영 검증을 완료했다. 첫 승인 쇼츠를 YouTube에 수동 게시했으며, 앱인토스 WebView를 Worker BFF 기반 실제 피드·랭킹·키워드 상세에 연결하고 QR 실기기 검증까지 마쳤다. 다음 단계는 심사 제출 요건과 운영자 설정 확정이다.
 
 ## 구현 현황
 
@@ -85,7 +85,7 @@
 - 구현됨: 특정 Vercel Service Token만 허용하는 Cloudflare Access 기반 운영 API 보호
 - 일부 구현됨: 맥미니 수동 배포 절차는 있으나 자동 배포 workflow는 없음
 - 구현·운영 검증됨: `APPINTOSS-002`의 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com` Custom Domain에 배포하고, Worker 전용 Access Service Token과 원본 API의 `Service Auth` 정책을 연결했다. Vercel을 경유하지 않는 세 읽기 전용 API는 토스 운영·QR Origin에서 `200`을 반환하며, 비허용 Origin CORS 미반환·비허용 메서드 `405`·원본 API 직접 접근 `401`을 확인했다.
-- 구현됨: `APPINTOSS-003`에서 앱인토스 WebView의 실제 피드·랭킹·키워드 상세 화면을 Worker BFF 호출로 연결했다.
+- 구현·QR 실기기 검증됨: `APPINTOSS-003`에서 앱인토스 WebView의 실제 피드·랭킹·키워드 상세 화면을 Worker BFF 호출로 연결했고, 영상 닫기 후 스크롤 복귀와 그래프 marker tap tooltip을 확인했다.
 - 구현됨: 앱인토스 WebView의 lint·typecheck·test·bundle build를 루트 통합 검증과 GitHub Actions CI에 포함했다.
 
 ### 테스트 및 자동화
