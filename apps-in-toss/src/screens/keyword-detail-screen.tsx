@@ -1,8 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { ChevronLeft } from '../components/icons';
 import { TrendEmptyState, TrendErrorState, TrendLoadingState } from '../components/trend-states';
 import { TrendVideoCard } from '../components/trend-video-card';
 import { useTrendQuery } from '../hooks/use-trend-query';
+import { findNearestGraphPointIndex } from '../lib/trend-graph-interaction';
 import { getTrendApiClient } from '../lib/trend-api';
 import type {
   FeedVideo,
@@ -11,6 +12,10 @@ import type {
   KeywordSummary,
   TrendGraphPoint,
 } from '../lib/trend-types';
+
+const GRAPH_VIEWBOX_MIN_X = -4;
+const GRAPH_VIEWBOX_WIDTH = 108;
+const GRAPH_VIEWBOX_HEIGHT = 88;
 
 type KeywordDetailScreenProps = {
   keywordId: number;
@@ -143,6 +148,8 @@ function RelatedKeywordButton({
 }
 
 function TrendGraph({ points }: { points: TrendGraphPoint[] }) {
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [isKeyboardActive, setIsKeyboardActive] = useState(false);
   const rankedPoints = points.filter(
     (point): point is TrendGraphPoint & { rank: number } => point.rank !== null,
   );
@@ -160,26 +167,137 @@ function TrendGraph({ points }: { points: TrendGraphPoint[] }) {
     return { x: index * horizontalGap, y: 14 + normalizedRank * 58, point };
   });
   const polylinePoints = graphPoints.map(({ x, y }) => `${x},${y}`).join(' ');
+  const activePoint = activeIndex === null ? null : (graphPoints[activeIndex] ?? null);
+
+  const selectNearestPoint = (clientX: number, svg: SVGSVGElement) => {
+    const { left, width } = svg.getBoundingClientRect();
+    if (width <= 0) return;
+
+    const graphX =
+      GRAPH_VIEWBOX_MIN_X + ((clientX - left) / width) * GRAPH_VIEWBOX_WIDTH;
+    const nearestIndex = findNearestGraphPointIndex(graphPoints, graphX);
+    if (nearestIndex !== null) {
+      setActiveIndex(nearestIndex);
+    }
+  };
+
+  const moveActivePoint = (nextIndex: number) => {
+    setIsKeyboardActive(true);
+    setActiveIndex(Math.min(Math.max(nextIndex, 0), graphPoints.length - 1));
+  };
 
   return (
-    <div className="trend-graph" role="img" aria-label="최근 순위 흐름">
-      <svg viewBox="-4 0 108 88" preserveAspectRatio="none" aria-hidden="true">
-        <line x1="0" x2="100" y1="14" y2="14" />
-        <line x1="0" x2="100" y1="43" y2="43" />
-        <line x1="0" x2="100" y1="72" y2="72" />
-        <polyline points={polylinePoints} />
-        {graphPoints.map(({ x, y }, index) => (
-          <circle key={rankedPoints[index].period} cx={x} cy={y} r="3.5" />
-        ))}
-      </svg>
-      <ol className="trend-graph-labels">
-        {rankedPoints.map((point) => (
-          <li key={point.period}>
-            <strong>{point.rank}위</strong>
-            <span>{formatPeriod(point.period)}</span>
-          </li>
-        ))}
-      </ol>
+    <div className="trend-graph">
+      <div className="trend-graph-chart">
+        <svg
+          viewBox={`${GRAPH_VIEWBOX_MIN_X} 0 ${GRAPH_VIEWBOX_WIDTH} ${GRAPH_VIEWBOX_HEIGHT}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label="최근 순위 흐름"
+          aria-describedby="trend-graph-active-point"
+          tabIndex={0}
+          onBlur={() => {
+            setIsKeyboardActive(false);
+            setActiveIndex(null);
+          }}
+          onFocus={() => {
+            setIsKeyboardActive(true);
+            setActiveIndex((current) => current ?? graphPoints.length - 1);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              moveActivePoint(activeIndex === null ? graphPoints.length - 1 : activeIndex - 1);
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              moveActivePoint(activeIndex === null ? 0 : activeIndex + 1);
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              moveActivePoint(0);
+            } else if (event.key === 'End') {
+              event.preventDefault();
+              moveActivePoint(graphPoints.length - 1);
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              setIsKeyboardActive(false);
+              setActiveIndex(null);
+            }
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === 'mouse' && !isKeyboardActive) {
+              setActiveIndex(null);
+            }
+          }}
+          onPointerMove={(event) => {
+            if (event.pointerType !== 'mouse') return;
+
+            setIsKeyboardActive(false);
+            selectNearestPoint(event.clientX, event.currentTarget);
+          }}
+          onClick={(event) => {
+            setIsKeyboardActive(false);
+            selectNearestPoint(event.clientX, event.currentTarget);
+          }}
+        >
+          <line className="trend-graph-grid-line" x1="0" x2="100" y1="14" y2="14" />
+          <line className="trend-graph-grid-line" x1="0" x2="100" y1="43" y2="43" />
+          <line className="trend-graph-grid-line" x1="0" x2="100" y1="72" y2="72" />
+          <polyline points={polylinePoints} />
+          {graphPoints.map(({ x, y }, index) => (
+            <TrendGraphMarker key={rankedPoints[index].period} x={x} y={y} />
+          ))}
+        </svg>
+        {activePoint ? <TrendGraphTooltip point={activePoint} /> : null}
+      </div>
+      <p id="trend-graph-active-point" className="visually-hidden" aria-live="polite">
+        {activePoint
+          ? `${formatTooltipPeriod(activePoint.point.period)}, ${activePoint.point.rank}위`
+          : '그래프를 누르거나 포커스한 뒤 방향키로 날짜별 순위를 확인할 수 있습니다.'}
+      </p>
+    </div>
+  );
+}
+
+function TrendGraphMarker({ x, y }: { x: number; y: number }) {
+  const markerEndX = x + 0.01;
+
+  return (
+    <g>
+      <line
+        className="trend-graph-marker-outline"
+        x1={x}
+        x2={markerEndX}
+        y1={y}
+        y2={y}
+      />
+      <line
+        className="trend-graph-marker-core"
+        x1={x}
+        x2={markerEndX}
+        y1={y}
+        y2={y}
+      />
+    </g>
+  );
+}
+
+function TrendGraphTooltip({
+  point,
+}: {
+  point: { x: number; y: number; point: TrendGraphPoint & { rank: number } };
+}) {
+  const horizontalPosition = ((point.x - GRAPH_VIEWBOX_MIN_X) / GRAPH_VIEWBOX_WIDTH) * 100;
+  const verticalPosition = (point.y / GRAPH_VIEWBOX_HEIGHT) * 100;
+  const horizontalAlignment = point.x < 20 ? 'start' : point.x > 80 ? 'end' : 'center';
+  const verticalAlignment = point.y < 32 ? 'below' : 'above';
+
+  return (
+    <div
+      className={`trend-graph-tooltip is-${horizontalAlignment} is-${verticalAlignment}`}
+      style={{ left: `${horizontalPosition}%`, top: `${verticalPosition}%` }}
+    >
+      <strong>{point.point.rank}위</strong>
+      <span>{formatTooltipPeriod(point.point.period)}</span>
     </div>
   );
 }
@@ -188,7 +306,7 @@ function getGenerationLabel(generation: Generation): string {
   return generation === 'TEEN' ? '10대' : '20대';
 }
 
-function formatPeriod(period: string): string {
+function formatTooltipPeriod(period: string): string {
   const date = new Date(period);
 
   if (Number.isNaN(date.getTime())) {
@@ -196,6 +314,7 @@ function formatPeriod(period: string): string {
   }
 
   return new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
     month: 'numeric',
     day: 'numeric',
   }).format(date);
