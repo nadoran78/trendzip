@@ -11,6 +11,15 @@ export type FeedAdUnavailableReason =
   | 'no_fill'
   | 'render_failed';
 
+type FeedAdDiagnosticEvent =
+  | FeedAdUnavailableReason
+  | 'sdk_disabled'
+  | 'sdk_unsupported'
+  | 'sdk_initializing'
+  | 'sdk_ready'
+  | 'attach_started'
+  | 'rendered';
+
 type BannerCallbacks = {
   onAdFailedToRender?: () => void;
   onAdRendered?: () => void;
@@ -60,7 +69,10 @@ export function createFeedBannerController(
 
   const initialize = (): Promise<FeedAdSdkStatus> => {
     if (initialization !== null) return initialization;
-    if (status !== 'initializing') return Promise.resolve(status);
+    if (status !== 'initializing') {
+      reportFeedAdDiagnostic(status === 'disabled' ? 'sdk_disabled' : 'sdk_unsupported');
+      return Promise.resolve(status);
+    }
 
     initialization = new Promise((resolve) => {
       const complete = (nextStatus: FeedAdSdkStatus) => {
@@ -69,9 +81,13 @@ export function createFeedBannerController(
       };
 
       try {
+        reportFeedAdDiagnostic('sdk_initializing');
         client.initialize({
           callbacks: {
-            onInitialized: () => complete('ready'),
+            onInitialized: () => {
+              reportFeedAdDiagnostic('sdk_ready');
+              complete('ready');
+            },
             onInitializationFailed: (error) => {
               reportFeedAdDiagnostic('initialization_failed', error);
               complete('failed');
@@ -89,16 +105,22 @@ export function createFeedBannerController(
 
   const attach = (target: HTMLElement, handlers: FeedBannerHandlers): (() => void) => {
     if (status !== 'ready' || adGroupId === null) {
-      handlers.onUnavailable(toUnavailableReason(status));
+      const reason = toUnavailableReason(status);
+      reportFeedAdDiagnostic(reason);
+      handlers.onUnavailable(reason);
       return noop;
     }
 
+    reportFeedAdDiagnostic('attach_started');
     return client.attachBanner(adGroupId, target, {
       theme: 'dark',
       tone: 'grey',
       variant: 'card',
       callbacks: {
-        onAdRendered: handlers.onRendered,
+        onAdRendered: () => {
+          reportFeedAdDiagnostic('rendered');
+          handlers.onRendered();
+        },
         onNoFill: () => {
           reportFeedAdDiagnostic('no_fill');
           handlers.onUnavailable('no_fill');
@@ -156,13 +178,22 @@ function toUnavailableReason(status: FeedAdSdkStatus): FeedAdUnavailableReason {
   return 'sdk_not_ready';
 }
 
-function reportFeedAdDiagnostic(reason: FeedAdUnavailableReason, error?: unknown): void {
-  if (error === undefined) {
-    console.warn(`[Trendzip ads] ${reason}`);
+function reportFeedAdDiagnostic(event: FeedAdDiagnosticEvent, error?: unknown): void {
+  const message = `[Trendzip ads] ${event}`;
+  if (event === 'initialization_failed' || event === 'no_fill' || event === 'render_failed') {
+    if (error === undefined) {
+      console.warn(message);
+    } else {
+      console.warn(message, { errorName: getErrorName(error) });
+    }
     return;
   }
 
-  console.warn(`[Trendzip ads] ${reason}`, error);
+  console.info(message);
+}
+
+function getErrorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'unknown';
 }
 
 function noop(): void {}

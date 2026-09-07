@@ -20,6 +20,7 @@ describe('feed banner ads', () => {
   });
 
   it('does not initialize or reserve space when banner ads are unsupported', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const client = createClient(false);
     const controller = createFeedBannerController(client, 'feed-image-ad');
     const onUnavailable = vi.fn();
@@ -32,9 +33,12 @@ describe('feed banner ads', () => {
     expect(client.attachBanner).not.toHaveBeenCalled();
     expect(onUnavailable).toHaveBeenCalledWith('unsupported');
     expect(destroy()).toBeUndefined();
+    expect(info).toHaveBeenCalledWith('[Trendzip ads] sdk_unsupported');
+    expect(info).toHaveBeenCalledWith('[Trendzip ads] unsupported');
   });
 
   it('initializes once before any banner attachment and cleans attachments up', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const client = createClient(true);
     const controller = createFeedBannerController(client, 'feed-image-ad');
     const target = createTarget();
@@ -46,6 +50,8 @@ describe('feed banner ads', () => {
     await Promise.all([controller.initialize(), controller.initialize()]);
     expect(controller.getStatus()).toBe('ready');
     expect(client.initialize).toHaveBeenCalledOnce();
+    expect(info).toHaveBeenCalledWith('[Trendzip ads] sdk_initializing');
+    expect(info).toHaveBeenCalledWith('[Trendzip ads] sdk_ready');
 
     const firstDestroy = controller.attach(target, { onRendered: vi.fn(), onUnavailable: vi.fn() });
     const secondDestroy = controller.attach(target, { onRendered: vi.fn(), onUnavailable: vi.fn() });
@@ -63,6 +69,8 @@ describe('feed banner ads', () => {
     firstDestroy();
     secondDestroy();
     expect(client.destroy).toHaveBeenCalledTimes(2);
+    expect(info).toHaveBeenCalledTimes(5);
+    expect(info).toHaveBeenLastCalledWith('[Trendzip ads] attach_started');
   });
 
   it('reports initialization failure without attaching a banner', async () => {
@@ -76,7 +84,7 @@ describe('feed banner ads', () => {
 
     expect(client.attachBanner).not.toHaveBeenCalled();
     expect(onUnavailable).toHaveBeenCalledWith('initialization_failed');
-    expect(warn).toHaveBeenCalledWith('[Trendzip ads] initialization_failed', expect.any(Error));
+    expect(warn).toHaveBeenCalledWith('[Trendzip ads] initialization_failed', { errorName: 'Error' });
   });
 
   it('distinguishes no fill from a banner rendering failure', async () => {
@@ -94,6 +102,20 @@ describe('feed banner ads', () => {
     expect(onUnavailable).toHaveBeenNthCalledWith(2, 'render_failed');
     expect(warn).toHaveBeenNthCalledWith(1, '[Trendzip ads] no_fill');
     expect(warn).toHaveBeenNthCalledWith(2, '[Trendzip ads] render_failed');
+  });
+
+  it('records a rendered banner after attachment', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const client = createClient(true);
+    const controller = createFeedBannerController(client, 'feed-image-ad');
+    const onRendered = vi.fn();
+
+    await controller.initialize();
+    controller.attach(createTarget(), { onRendered, onUnavailable: vi.fn() });
+    client.lastCallbacks?.onAdRendered?.();
+
+    expect(onRendered).toHaveBeenCalledOnce();
+    expect(info).toHaveBeenLastCalledWith('[Trendzip ads] rendered');
   });
 });
 

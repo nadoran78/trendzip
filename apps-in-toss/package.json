@@ -13,11 +13,13 @@
     "deploy": "ait deploy"
   },
   "dependencies": {
+    "@apps-in-toss/debug-console": "https://github.com/toss/apps-in-toss-harness/releases/download/debug-console-v0.1.5/apps-in-toss-debug-console-0.1.5.tgz",
+    "@apps-in-toss/web-framework": "3.1.1",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "@apps-in-toss/web-framework": "3.1.1"
+    "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@apps-in-toss/devtools": "^3.1.1",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
@@ -25,7 +27,6 @@
     "oxlint": "^1.79.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.2",
-    "vitest": "^4.1.0",
-    "@apps-in-toss/devtools": "^3.1.1"
+    "vitest": "^4.1.0"
   }
 }
