@@ -158,6 +158,21 @@
   gap: 16px;
 }
 
+.feed-ad-slot {
+  min-width: 0;
+}
+
+.feed-ad-slot.is-rendered {
+  overflow: hidden;
+  border: 1px solid var(--trend-border);
+  border-radius: 8px;
+  background: var(--trend-surface);
+}
+
+.feed-ad-slot > div {
+  min-width: 0;
+}
+
 .trend-video-card {
   overflow: hidden;
   border: 1px solid var(--trend-border);
