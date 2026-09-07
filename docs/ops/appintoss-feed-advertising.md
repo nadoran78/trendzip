@@ -23,7 +23,7 @@ Trendzip 앱인토스 WebView의 세대별 영상 피드에 이미지 강조형 
    - 위치: 리스트 중간
 3. 콘솔에서 발급된 운영 `adGroupId`를 확인한다.
 4. QR 실기기 테스트 전에는 공식 이미지형 테스트 ID `ait-ad-test-native-image-id`를 사용한다.
-5. 테스트가 끝난 뒤 운영 `adGroupId`로 교체해 새 `.ait` 번들을 업로드·테스트 푸시한다.
+5. 테스트가 끝난 뒤 운영 `adGroupId`를 포함한 번들을 검토 요청하고, 승인 후 정식 출시한다.
 
 ## 공개 빌드 설정
 
@@ -35,15 +35,16 @@ VITE_AIT_FEED_AD_GROUP_ID=<콘솔에서 발급한 운영 adGroupId>
 
 - 이 값은 광고 지면 식별자이므로 브라우저 번들에 포함되는 공개 값이다. API 키·Cloudflare Access 자격증명처럼 취급하지 않는다.
 - 값이 비어 있으면 광고 코드는 실행되지 않는다.
-- 테스트 ID는 QR 실기기 검증에만 사용하고 운영 번들에는 남기지 않는다.
+- 테스트 ID는 QR 실기기 검증에만 사용하고 운영 번들에는 남기지 않는다. 운영 `adGroupId`로 QR 테스트나 광고 클릭을 반복하지 않는다.
 
 ## 배포·검증
 
-1. `cd apps-in-toss && npm run lint && npm run typecheck && npm test && npm run build`를 실행한다.
-2. `.ait` 번들을 테스트 푸시한 뒤 iOS와 Android 토스 앱에서 피드를 연다.
-3. 다섯 번째 영상 이상인 피드에서 네 번째 카드 뒤에 광고가 한 번만 보이는지 확인한다.
+1. QR 실기기 검증 번들은 `cd apps-in-toss && VITE_AIT_FEED_AD_GROUP_ID=ait-ad-test-native-image-id npm run build`로 만든다.
+2. 테스트 번들을 푸시한 뒤 iOS와 Android 토스 앱에서 피드를 연다.
+3. 다섯 개 이상인 피드에서 네 번째 카드 뒤에 테스트 광고가 한 번만 보이는지 확인한다.
 4. 스크롤, 세대 전환, 영상 재생·닫기, 뒤로 가기에서 카드·광고가 중복되거나 화면을 가리지 않는지 확인한다.
-5. 콘솔 광고 분석 탭에서 광고 요청·수신·노출 시도·노출 성공을 확인한다.
+5. QR 검증을 마친 뒤에는 `.env.production`의 운영 `adGroupId`로 일반 `npm run build`를 실행해 검토 요청·정식 출시한다.
+6. 운영 광고의 요청·수신·노출 성공은 출시 후 콘솔 광고 분석 탭에서 확인한다.
 
 ## 운영 관찰
 
