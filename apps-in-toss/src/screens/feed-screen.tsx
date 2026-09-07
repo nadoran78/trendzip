@@ -3,17 +3,23 @@ import { FeedAdSlot } from '../components/feed-ad-slot';
 import { TrendEmptyState, TrendErrorState, TrendLoadingState } from '../components/trend-states';
 import { TrendVideoCard } from '../components/trend-video-card';
 import { useTrendQuery } from '../hooks/use-trend-query';
-import { FEED_AD_INSERT_AFTER_VIDEO, canRenderFeedAd } from '../lib/toss-ads';
+import {
+  FEED_AD_INSERT_AFTER_VIDEO,
+  canRenderFeedAd,
+  type FeedAdSdkStatus,
+} from '../lib/toss-ads';
 import { getTrendApiClient } from '../lib/trend-api';
 import type { FeedVideo, Generation } from '../lib/trend-types';
 
 type FeedScreenProps = {
+  adSdkStatus: FeedAdSdkStatus;
   generation: Generation;
   onOpenVideo: (video: FeedVideo) => void;
   onOpenKeyword: (keywordId: number) => void;
 };
 
 export function FeedScreen({
+  adSdkStatus,
   generation,
   onOpenVideo,
   onOpenKeyword,
@@ -48,7 +54,7 @@ export function FeedScreen({
     );
   }
 
-  const shouldRenderAd = canRenderFeedAd(data.videos.length);
+  const shouldRenderAd = canRenderFeedAd(data.videos.length, adSdkStatus);
 
   return (
     <section className="screen-content" aria-labelledby="feed-heading">
@@ -67,7 +73,7 @@ export function FeedScreen({
               onOpenKeyword={onOpenKeyword}
             />
             {shouldRenderAd && index === FEED_AD_INSERT_AFTER_VIDEO - 1 ? (
-              <FeedAdSlot key={`feed-ad-${generation}`} videoCount={data.videos.length} />
+              <FeedAdSlot key={`feed-ad-${generation}`} />
             ) : null}
           </Fragment>
         ))}

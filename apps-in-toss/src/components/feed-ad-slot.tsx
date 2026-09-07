@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { attachFeedAd, canRenderFeedAd } from '../lib/toss-ads';
+import { attachFeedAd } from '../lib/toss-ads';
 
-type FeedAdSlotProps = {
-  videoCount: number;
-};
-
-export function FeedAdSlot({ videoCount }: FeedAdSlotProps) {
+export function FeedAdSlot() {
   const targetRef = useRef<HTMLDivElement>(null);
-  const [isAvailable, setIsAvailable] = useState(() => canRenderFeedAd(videoCount));
+  const [isAvailable, setIsAvailable] = useState(true);
   const [isRendered, setIsRendered] = useState(false);
 
   useEffect(() => {
@@ -15,18 +11,13 @@ export function FeedAdSlot({ videoCount }: FeedAdSlotProps) {
     if (!isAvailable || target === null) return;
 
     let mounted = true;
-    let destroy: () => void = () => {};
-
-    void attachFeedAd(target, {
+    const destroy = attachFeedAd(target, {
       onRendered: () => {
         if (mounted) setIsRendered(true);
       },
       onUnavailable: () => {
         if (mounted) setIsAvailable(false);
       },
-    }).then((cleanup) => {
-      if (mounted) destroy = cleanup;
-      else cleanup();
     });
 
     return () => {

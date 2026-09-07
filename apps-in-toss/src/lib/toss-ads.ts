@@ -2,6 +2,15 @@ import { TossAds } from '@apps-in-toss/web-framework';
 
 export const FEED_AD_INSERT_AFTER_VIDEO = 4;
 
+export type FeedAdSdkStatus = 'disabled' | 'unsupported' | 'initializing' | 'ready' | 'failed';
+
+export type FeedAdUnavailableReason =
+  | 'unsupported'
+  | 'sdk_not_ready'
+  | 'initialization_failed'
+  | 'no_fill'
+  | 'render_failed';
+
 type BannerCallbacks = {
   onAdFailedToRender?: () => void;
   onAdRendered?: () => void;
@@ -30,7 +39,7 @@ type TossAdsClient = {
 
 type FeedBannerHandlers = {
   onRendered: () => void;
-  onUnavailable: () => void;
+  onUnavailable: (reason: FeedAdUnavailableReason) => void;
 };
 
 export function normalizeFeedAdGroupId(value: string | undefined): string | null {
@@ -46,50 +55,66 @@ export function createFeedBannerController(
   client: TossAdsClient,
   adGroupId: string | null,
 ) {
-  let initialization: Promise<boolean> | null = null;
+  let status = resolveInitialStatus(client, adGroupId);
+  let initialization: Promise<FeedAdSdkStatus> | null = null;
 
-  const isAvailable = () => adGroupId !== null && client.isSupported();
-
-  const ensureInitialized = (): Promise<boolean> => {
+  const initialize = (): Promise<FeedAdSdkStatus> => {
     if (initialization !== null) return initialization;
+    if (status !== 'initializing') return Promise.resolve(status);
 
     initialization = new Promise((resolve) => {
-      client.initialize({
-        callbacks: {
-          onInitialized: () => resolve(true),
-          onInitializationFailed: () => resolve(false),
-        },
-      });
+      const complete = (nextStatus: FeedAdSdkStatus) => {
+        status = nextStatus;
+        resolve(status);
+      };
+
+      try {
+        client.initialize({
+          callbacks: {
+            onInitialized: () => complete('ready'),
+            onInitializationFailed: (error) => {
+              reportFeedAdDiagnostic('initialization_failed', error);
+              complete('failed');
+            },
+          },
+        });
+      } catch (error) {
+        reportFeedAdDiagnostic('initialization_failed', error);
+        complete('failed');
+      }
     });
 
     return initialization;
   };
 
-  return {
-    isAvailable,
-    async attach(target: HTMLElement, handlers: FeedBannerHandlers): Promise<() => void> {
-      if (!isAvailable()) {
-        handlers.onUnavailable();
-        return () => undefined;
-      }
+  const attach = (target: HTMLElement, handlers: FeedBannerHandlers): (() => void) => {
+    if (status !== 'ready' || adGroupId === null) {
+      handlers.onUnavailable(toUnavailableReason(status));
+      return noop;
+    }
 
-      const initialized = await ensureInitialized();
-      if (!initialized || adGroupId === null) {
-        handlers.onUnavailable();
-        return () => undefined;
-      }
-
-      return client.attachBanner(adGroupId, target, {
-        theme: 'dark',
-        tone: 'grey',
-        variant: 'card',
-        callbacks: {
-          onAdRendered: handlers.onRendered,
-          onNoFill: handlers.onUnavailable,
-          onAdFailedToRender: handlers.onUnavailable,
+    return client.attachBanner(adGroupId, target, {
+      theme: 'dark',
+      tone: 'grey',
+      variant: 'card',
+      callbacks: {
+        onAdRendered: handlers.onRendered,
+        onNoFill: () => {
+          reportFeedAdDiagnostic('no_fill');
+          handlers.onUnavailable('no_fill');
         },
-      }).destroy;
-    },
+        onAdFailedToRender: () => {
+          reportFeedAdDiagnostic('render_failed');
+          handlers.onUnavailable('render_failed');
+        },
+      },
+    }).destroy;
+  };
+
+  return {
+    attach,
+    getStatus: () => status,
+    initialize,
   };
 }
 
@@ -104,13 +129,40 @@ const feedBannerController = createFeedBannerController(
   feedAdGroupId,
 );
 
-export function canRenderFeedAd(videoCount: number): boolean {
-  return shouldInsertFeedAd(videoCount, feedAdGroupId) && feedBannerController.isAvailable();
+export function getFeedAdSdkStatus(): FeedAdSdkStatus {
+  return feedBannerController.getStatus();
 }
 
-export function attachFeedAd(
-  target: HTMLElement,
-  handlers: FeedBannerHandlers,
-): Promise<() => void> {
+export function initializeFeedAds(): Promise<FeedAdSdkStatus> {
+  return feedBannerController.initialize();
+}
+
+export function canRenderFeedAd(videoCount: number, sdkStatus: FeedAdSdkStatus): boolean {
+  return shouldInsertFeedAd(videoCount, feedAdGroupId) && sdkStatus === 'ready';
+}
+
+export function attachFeedAd(target: HTMLElement, handlers: FeedBannerHandlers): () => void {
   return feedBannerController.attach(target, handlers);
 }
+
+function resolveInitialStatus(client: TossAdsClient, adGroupId: string | null): FeedAdSdkStatus {
+  if (adGroupId === null) return 'disabled';
+  return client.isSupported() ? 'initializing' : 'unsupported';
+}
+
+function toUnavailableReason(status: FeedAdSdkStatus): FeedAdUnavailableReason {
+  if (status === 'unsupported') return 'unsupported';
+  if (status === 'failed') return 'initialization_failed';
+  return 'sdk_not_ready';
+}
+
+function reportFeedAdDiagnostic(reason: FeedAdUnavailableReason, error?: unknown): void {
+  if (error === undefined) {
+    console.warn(`[Trendzip ads] ${reason}`);
+    return;
+  }
+
+  console.warn(`[Trendzip ads] ${reason}`, error);
+}
+
+function noop(): void {}

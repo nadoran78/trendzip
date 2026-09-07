@@ -159,6 +159,7 @@
 }
 
 .feed-ad-slot {
+  width: 100%;
   min-width: 0;
 }
 
@@ -170,6 +171,7 @@
 }
 
 .feed-ad-slot > div {
+  width: 100%;
   min-width: 0;
 }
 
