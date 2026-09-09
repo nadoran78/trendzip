@@ -38,27 +38,36 @@ export function createCanonicalTopicKey(keyword) {
   return `keyword-${digest}`;
 }
 
-function createReasons(factCards) {
-  const first = factCards[0];
-  const second = factCards[1];
-  return [
+function createReasons(factCards, workContext) {
+  const first = factCards.find((factCard) => factCard.evidenceRole === "EVENT_TRIGGER") ?? factCards[0];
+  const castFact = workContext?.required
+    ? factCards.find((factCard) => factCard.factId === workContext.castMembers[0].factId)
+    : null;
+  const second = castFact ?? factCards.find((factCard) => factCard !== first) ?? first;
+  const castNames = workContext?.castMembers.map((castMember) => castMember.name).join("·");
+  const reasons = [
     fitText(
       `'${first.sourceExcerpt}' 표현은 '${first.title}' 영상 정보에서 확인됩니다.`,
       EDITORIAL_TEXT_LIMITS.reason,
     ),
-    second
+  ];
+  reasons.push(
+    castFact
       ? fitText(
-          `'${second.sourceExcerpt}' 표현은 '${second.title}' 영상 정보에서 확인됩니다.`,
+          `공식 메타데이터의 '${castFact.sourceExcerpt}'에 출연진 ${castNames} 이름이 확인됩니다.`,
           EDITORIAL_TEXT_LIMITS.reason,
         )
       : fitText(
-          `선택한 영상의 게시 채널은 '${first.channelName}'입니다.`,
+          second === first
+            ? `선택한 영상의 게시 채널은 '${first.channelName}'입니다.`
+            : `'${second.sourceExcerpt}' 표현은 '${second.title}' 영상 정보에서 확인됩니다.`,
           EDITORIAL_TEXT_LIMITS.reason,
         ),
-  ];
+  );
+  return { reasons, reasonFacts: [first, second] };
 }
 
-export function composeEditorialDraft({ candidate, selection, factCards }) {
+export function composeEditorialDraft({ candidate, selection, factCards, workContext = null }) {
   if (!candidate || typeof candidate.keyword !== "string") {
     throw new Error("candidate.keyword is required to compose an editorial draft.");
   }
@@ -75,11 +84,16 @@ export function composeEditorialDraft({ candidate, selection, factCards }) {
     EDITORIAL_TEXT_LIMITS.title,
   );
   const hook = fitText(`오늘의 키워드, ${keyword}`, EDITORIAL_TEXT_LIMITS.hook);
+  const castNames = workContext?.required
+    ? workContext.castMembers.map((castMember) => castMember.name).join("·")
+    : null;
   const summary = fitText(
-    `관련 영상 ${factCards.length}개의 제목과 채널 정보를 기준으로 '${keyword}'의 맥락을 정리했습니다.`,
+    castNames
+      ? `공식 메타데이터를 바탕으로 '${keyword}'의 맥락과 출연진 ${castNames} 정보를 정리했습니다.`
+      : `관련 영상 ${factCards.length}개의 제목과 채널 정보를 기준으로 '${keyword}'의 맥락을 정리했습니다.`,
     EDITORIAL_TEXT_LIMITS.summary,
   );
-  const reasons = createReasons(factCards);
+  const { reasons, reasonFacts } = createReasons(factCards, workContext);
   const topicKey = createCanonicalTopicKey(keyword);
   const audienceAngle = fitText(
     `30~40대 사용자가 '${keyword}'의 현재 맥락을 관련 영상 메타데이터로 이해하도록 설명합니다.`,
@@ -92,8 +106,8 @@ export function composeEditorialDraft({ candidate, selection, factCards }) {
   const evidenceClaims = reasons.map((statement, index) => ({
     reasonIndex: index,
     statement,
-    evidenceVideoId: factCards[Math.min(index, factCards.length - 1)].videoId,
-    sourceExcerpt: factCards[Math.min(index, factCards.length - 1)].sourceExcerpt,
+    evidenceVideoId: reasonFacts[index].videoId,
+    sourceExcerpt: reasonFacts[index].sourceExcerpt,
   }));
 
   return {
@@ -110,7 +124,9 @@ export function composeEditorialDraft({ candidate, selection, factCards }) {
     narration: {
       hook: fitText(`오늘의 키워드는 '${keyword}'입니다.`, EDITORIAL_TEXT_LIMITS.narration),
       overview: fitText(
-        `30~40대가 이해하기 쉽게 '${keyword}' 관련 영상 메타데이터를 살펴봅니다.`,
+        castNames
+          ? `'${keyword}' 관련 공식 메타데이터에는 출연진 ${castNames} 이름이 함께 표기돼 있습니다.`
+          : `30~40대가 이해하기 쉽게 '${keyword}' 관련 영상 메타데이터를 살펴봅니다.`,
         EDITORIAL_TEXT_LIMITS.narration,
       ),
       reasons: fitText(reasons.join(" "), EDITORIAL_TEXT_LIMITS.narration),

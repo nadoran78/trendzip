@@ -15,6 +15,7 @@ const selection = {
   editorialFormat: "WHY_NOW",
   eventType: "TRAILER_RELEASE",
   relatedKeywordIds: [102],
+  castMembers: ["현빈"],
 };
 const factCards = [
   {
@@ -26,6 +27,17 @@ const factCards = [
     sourceField: "TITLE",
     sourceExcerpt: "현빈 출연 메인 예고편",
     evidenceRole: "EVENT_TRIGGER",
+    publishedAt: "2026-08-20T12:00:00",
+  },
+  {
+    factId: "fact-2",
+    videoId: "video-101",
+    channelId: "official-channel",
+    channelName: "공식 채널",
+    title: "메이드 인 코리아 메인 예고편",
+    sourceField: "DESCRIPTION",
+    sourceExcerpt: "현빈이 메이드 인 코리아에 출연합니다",
+    evidenceRole: "PERSON_WORK_LINK",
     publishedAt: "2026-08-20T12:00:00",
   },
 ];
@@ -53,6 +65,10 @@ test("editorial brief contains only verified facts and allowed entities", () => 
     brief.allowedEntities.map((entity) => entity.name),
     ["메이드 인 코리아", "현빈"],
   );
+  assert.deepEqual(brief.workContext, {
+    required: true,
+    castMembers: [{ name: "현빈", factId: "fact-2" }],
+  });
   assert.equal(brief.prohibitedClaims.length, 5);
   assert.equal(eligibilityInput.factCards[0].factId, "fact-1");
   assert.deepEqual(brief.reviewWarnings, []);
@@ -92,9 +108,10 @@ test("editorial brief keeps only related keywords mentioned by selected evidence
       relatedKeywordIds: [201, 202],
     },
     factCards: [
+      factCards[1],
       {
         ...factCards[0],
-        sourceExcerpt: "재혼황후 티저 예고편",
+        sourceExcerpt: "현빈 출연 재혼황후 티저 예고편",
       },
     ],
     generatedAt: "2026-08-26T15:00:00",

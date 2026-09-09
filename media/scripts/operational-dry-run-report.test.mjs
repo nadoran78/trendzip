@@ -11,6 +11,7 @@ function evaluation(overrides = {}) {
       editorialFormat: "WHY_NOW",
       eventType: "TRAILER_RELEASE",
       relatedKeywordIds: [],
+      castMembers: [],
       evidenceSelections: [{ evidenceVideoId: "video-101", sourceExcerpt: "메인 예고편" }],
     },
     plan: { primaryKeywordId: 101, title: "메이드 인 코리아 공개 맥락" },

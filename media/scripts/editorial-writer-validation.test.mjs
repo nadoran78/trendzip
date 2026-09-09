@@ -106,3 +106,39 @@ test("writer validation allows neutral attention but rejects unsupported sentime
     (error) => error.code === EDITORIAL_WRITER_VALIDATION_CODES.UNSUPPORTED_SENTIMENT,
   );
 });
+
+test("writer validation requires verified cast context for screen-work briefs", () => {
+  const screenWorkBrief = {
+    ...editorialBrief,
+    facts: [
+      ...editorialBrief.facts,
+      {
+        factId: "fact-2",
+        videoId: "video-101",
+        sourceExcerpt: "현빈이 메이드 인 코리아에 주연으로 출연",
+        title: "메이드 인 코리아 메인 예고편",
+        publishedAt: "2026-08-20T12:00:00",
+      },
+    ],
+    workContext: {
+      required: true,
+      castMembers: [{ name: "현빈", factId: "fact-2" }],
+    },
+  };
+  const validDraft = writerDraft({
+    summary: "현빈이 출연하는 메이드 인 코리아의 공개 맥락을 짚습니다.",
+    narration: {
+      ...writerDraft().narration,
+      overview: {
+        text: "현빈이 주연으로 출연하는 메이드 인 코리아의 공식 메타데이터를 확인합니다.",
+        factIds: ["fact-2"],
+      },
+    },
+  });
+
+  assert.doesNotThrow(() => validateEditorialWriterDraft(validDraft, screenWorkBrief));
+  assert.throws(
+    () => validateEditorialWriterDraft(writerDraft(), screenWorkBrief),
+    (error) => error.code === EDITORIAL_WRITER_VALIDATION_CODES.MISSING_REQUIRED_CAST_CONTEXT,
+  );
+});

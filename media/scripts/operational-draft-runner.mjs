@@ -91,6 +91,7 @@ export async function evaluateOperationalDraft({
             candidate: selectedCandidate,
             selection: resolvedSelection,
             factCards,
+            workContext: editorialBrief.workContext,
           });
   } catch (error) {
     const normalizedError = error instanceof Error ? error : new Error(String(error));

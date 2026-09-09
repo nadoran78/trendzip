@@ -66,7 +66,7 @@ export function createEvidenceFactCards(candidate, evidenceSelections) {
   }
 
   const videosById = new Map(candidate.relatedVideos.map((video) => [video.videoId, video]));
-  const selectedVideoIds = new Set();
+  const selectedEvidenceKeys = new Set();
   const factCards = [];
 
   evidenceSelections.forEach((selection, index) => {
@@ -100,8 +100,14 @@ export function createEvidenceFactCards(candidate, evidenceSelections) {
       );
     }
 
-    if (selectedVideoIds.has(video.videoId)) return;
-    selectedVideoIds.add(video.videoId);
+    const evidenceKey = JSON.stringify([
+      video.videoId,
+      selection.sourceField,
+      normalizeEvidenceText(selection.sourceExcerpt),
+      selection.evidenceRole,
+    ]);
+    if (selectedEvidenceKeys.has(evidenceKey)) return;
+    selectedEvidenceKeys.add(evidenceKey);
     factCards.push({
       factId: `fact-${factCards.length + 1}`,
       videoId: video.videoId,

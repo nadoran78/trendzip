@@ -20,19 +20,19 @@ const candidate = {
       title: "메이드 인 코리아 제작 발표",
       channelId: "content-channel",
       channelName: "콘텐츠 채널",
-      description: "현빈이 새 작품에 참여합니다.",
+      description: "현빈이 메이드 인 코리아에 주연으로 출연합니다.",
       tags: ["현빈", "제작 발표"],
       publishedAt: "2026-08-21T12:00:00",
     },
   ],
 };
 
-test("fact cards preserve selection order and remove duplicate videos", () => {
+test("fact cards preserve distinct evidence from one video and remove exact duplicates", () => {
   const result = createEvidenceFactCards(candidate, [
     {
       evidenceVideoId: "video-2",
       sourceField: "DESCRIPTION",
-      sourceExcerpt: "현빈이 새 작품에 참여",
+      sourceExcerpt: "현빈이 메이드 인 코리아에 주연으로 출연",
       evidenceRole: "PERSON_WORK_LINK",
     },
     {
@@ -47,6 +47,12 @@ test("fact cards preserve selection order and remove duplicate videos", () => {
       sourceExcerpt: "콘텐츠 채널",
       evidenceRole: "CONTEXT",
     },
+    {
+      evidenceVideoId: "video-2",
+      sourceField: "DESCRIPTION",
+      sourceExcerpt: "현빈이 메이드 인 코리아에 주연으로 출연",
+      evidenceRole: "PERSON_WORK_LINK",
+    },
   ]);
 
   assert.deepEqual(result, [
@@ -57,7 +63,7 @@ test("fact cards preserve selection order and remove duplicate videos", () => {
       channelName: "콘텐츠 채널",
       title: "메이드 인 코리아 제작 발표",
       sourceField: "DESCRIPTION",
-      sourceExcerpt: "현빈이 새 작품에 참여",
+      sourceExcerpt: "현빈이 메이드 인 코리아에 주연으로 출연",
       evidenceRole: "PERSON_WORK_LINK",
       publishedAt: "2026-08-21T12:00:00",
     },
@@ -71,6 +77,17 @@ test("fact cards preserve selection order and remove duplicate videos", () => {
       sourceExcerpt: "메이드 인 코리아",
       evidenceRole: "EVENT_TRIGGER",
       publishedAt: "2026-08-20T12:00:00",
+    },
+    {
+      factId: "fact-3",
+      videoId: "video-2",
+      channelId: "content-channel",
+      channelName: "콘텐츠 채널",
+      title: "메이드 인 코리아 제작 발표",
+      sourceField: "CHANNEL_NAME",
+      sourceExcerpt: "콘텐츠 채널",
+      evidenceRole: "CONTEXT",
+      publishedAt: "2026-08-21T12:00:00",
     },
   ]);
 });

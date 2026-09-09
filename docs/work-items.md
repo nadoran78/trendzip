@@ -23,6 +23,61 @@
 
 ## ACTIVE
 
+### MEDIA-008 작품형 숏폼 출연진 근거 보강
+
+- 상태: REVIEW
+- 브랜치: codex/media-008-work-cast-context
+- 등록일: 2026-09-09
+- 시작일: 2026-09-09
+- 마지막 갱신: 2026-09-09
+- 다음 행동: 변경을 검토하고 `develop`에 병합한다. 기존 `contentId=7` 렌더는 불변 이력으로 보존하며, 같은 주제를 다시 만들 때는 검수에서 `REJECTED` 처리한 뒤 새 `DRAFT`를 생성한다.
+
+#### 목적
+
+- 드라마·영화·시리즈·작품 카테고리의 숏폼이 작품명만 나열하지 않고, 검증된 출연진 최소 한 명을 요약과 개요 내레이션에 포함하게 한다.
+
+#### 범위
+
+- 같은 영상의 제목·설명·태그 근거를 각각 fact card로 보존하고, 정확히 같은 원문·역할만 중복 제거한다.
+- 작품형 후보에서는 제목 또는 설명의 `출연`·`주연`·`캐스팅` 표현을 포함하는 `PERSON_WORK_LINK` 근거와 `castMembers` 1~3명을 요구한다. 태그만으로는 출연 관계를 확정하지 않는다.
+- Gemini 선택·작성 결과와 결정적 fallback 모두가 검증된 출연진을 포함하도록 검증·1회 보정·dry-run 진단을 연결한다.
+
+#### 제외 범위
+
+- 기존 렌더 MP4 또는 이미 등록·결정된 운영 이력의 수정
+- 외부 작품 DB 추가, YouTube 업로드·공개 자동화
+
+#### 완료 조건
+
+- 작품형 선택에 출연진 근거가 없으면 `WORK_CAST_CONTEXT_REQUIRED`로 한 번 보정하고, 최종적으로 검증되지 않으면 초안을 만들지 않는다.
+- 선택된 출연진이 요약과 개요 내레이션, 해당 fact ID에 모두 연결된다.
+- 미디어 전체 테스트와 타입 검사가 통과한다.
+
+#### 진행 상황
+
+- `스캔들` 로컬 렌더의 source manifest에 있던 인물 연결 태그가 영상 단위 중복 제거로 유실되던 문제를 확인했다.
+- 동일 영상의 서로 다른 원문·역할을 보존하고, 작품형의 출연진 사실 근거와 작성 결과를 검증하도록 구현했다. dry-run selection에도 `castMembers`를 기록한다.
+
+#### 관련 코드
+
+- `media/scripts/editorial-work-context.mjs`
+- `media/scripts/gemini-editorial-planner.mjs`
+- `media/scripts/editorial-brief.mjs`
+- `media/scripts/editorial-writer-validation.mjs`
+- `media/scripts/editorial-draft-composer.mjs`
+
+#### 검증
+
+- 상태: PASS
+- `cd media && npm test` — 144개 통과
+- `cd media && npm run typecheck` — 통과
+- `git diff --check` — 통과
+
+#### 인계 메모
+
+- 현재 로컬 결과물 `media/out/operational-renders/7/2026-09-09T04-27-26-597Z`는 등록·검수 전 `DRAFT`의 불변 렌더다. 이 브랜치의 규칙 적용 대상이 아니므로 파일을 덮어쓰지 않는다.
+- 같은 사건을 새로 생성하려면 운영 검수에서 기존 초안을 `REJECTED`로 기록해 동일 사건 중복 차단을 해제한 뒤, 새 근거로 `draft:prepare`를 실행한다.
+
 ### APPINTOSS-004 앱인토스 심사 제출 요건 확정
 
 - 상태: IN_PROGRESS

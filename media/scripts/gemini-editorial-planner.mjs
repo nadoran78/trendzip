@@ -6,6 +6,7 @@ import {
   EVIDENCE_SOURCE_FIELDS,
 } from "./editorial-contract.mjs";
 import { createEvidenceFactCards } from "./editorial-fact-card.mjs";
+import { createWorkCastContext } from "./editorial-work-context.mjs";
 import {
   EDITORIAL_PLAN_VALIDATION_CODES,
   EditorialPlanValidationError,
@@ -31,6 +32,7 @@ const EDITORIAL_SELECTION_SCHEMA = Object.freeze({
     "eventType",
     "relatedKeywordIds",
     "evidenceSelections",
+    "castMembers",
   ],
   properties: {
     primaryKeywordId: { type: "integer" },
@@ -56,6 +58,11 @@ const EDITORIAL_SELECTION_SCHEMA = Object.freeze({
           evidenceRole: { type: "string", enum: EVIDENCE_ROLES },
         },
       },
+    },
+    castMembers: {
+      type: "array",
+      maxItems: 3,
+      items: { type: "string" },
     },
   },
 });
@@ -120,6 +127,8 @@ export function buildEditorialPlanPrompt({ candidates, recentContents, generated
     "sourceField는 원문을 복사한 위치에 맞춰 TITLE, DESCRIPTION, TAG, CHANNEL_NAME 중 하나를 고른다.",
     "sourceExcerpt는 선택한 sourceField에서 연속된 문자열을 그대로 복사하고 TAG는 태그 하나 전체를 사용한다.",
     "evidenceRole은 EVENT_TRIGGER, DEFINITION, PERSON_WORK_LINK, CONTEXT, RELATED_TOPIC 중 근거의 역할 하나를 고른다.",
+    "카테고리가 작품·드라마·영화·시리즈인 후보는 castMembers에 출연진 1~3명을 넣고, 각 이름은 TITLE 또는 DESCRIPTION에서 출연·주연·캐스팅을 직접 말하는 PERSON_WORK_LINK 원문에 있어야 한다.",
+    "작품형 후보의 출연진 근거가 없으면 castMembers를 추측하지 말고 다른 검증 가능한 후보를 선택한다. TAG만으로 출연이라고 단정하지 않는다.",
     "게임, 리뷰, 플랫폼명 같은 범용 표현보다 작품명, 인물, 그룹, 이벤트처럼 구체적인 주제를 우선한다.",
     "최근 제작 이력과 같은 키워드는 새로운 근거 영상이 명확한 경우에만 다시 선택한다.",
     "편집 형식 정의: WHY_NOW는 최근 공개·발표 계기, KEYWORD_PRIMER는 낯선 용어 설명, PERSON_WORK_RELATION은 인물과 작품 관계, EVENT_KEYWORD_MAP은 사건과 연결 표현, CONTEXT_TIMELINE은 여러 시점의 흐름, WEEKLY_BUNDLE은 여러 관련 주제 묶음이다.",
@@ -127,7 +136,7 @@ export function buildEditorialPlanPrompt({ candidates, recentContents, generated
     "primaryKeywordId는 운영 후보에 있는 ID만 사용한다.",
     "relatedKeywordIds는 선택 후보의 relatedKeywords에 있는 ID만 사용한다.",
     "evidenceVideoId는 선택 후보의 relatedVideos에 있는 ID만 사용한다.",
-    "같은 영상은 evidenceSelections에서 한 번만 선택한다.",
+    "같은 영상도 서로 다른 원문과 역할이면 evidenceSelections에서 최대 3개까지 선택할 수 있다. 완전히 같은 원문·역할은 반복하지 않는다.",
     "응답은 지정된 JSON 구조만 반환한다.",
     "",
     `생성 기준 시각: ${generatedAt}`,
@@ -161,6 +170,27 @@ function requireSelectionStructure(selection) {
     selection.evidenceSelections.length > 3
   ) {
     throw new Error("editorialSelection.evidenceSelections must contain between 1 and 3 items.");
+  }
+  if (
+    !Array.isArray(selection.castMembers) ||
+    selection.castMembers.length > 3 ||
+    selection.castMembers.some((name) => typeof name !== "string" || name.trim().length === 0)
+  ) {
+    throw new EditorialPlanValidationError(
+      EDITORIAL_PLAN_VALIDATION_CODES.EDITORIAL_SELECTION_CONTRACT_VIOLATIONS,
+      "editorialSelection.castMembers must contain at most three non-empty strings.",
+      { field: "castMembers" },
+    );
+  }
+  if (
+    new Set(selection.castMembers.map((name) => name.normalize("NFKC").replace(/\s+/gu, "").toLocaleLowerCase("ko-KR"))).size !==
+    selection.castMembers.length
+  ) {
+    throw new EditorialPlanValidationError(
+      EDITORIAL_PLAN_VALIDATION_CODES.EDITORIAL_SELECTION_CONTRACT_VIOLATIONS,
+      "editorialSelection.castMembers must not contain duplicates.",
+      { field: "castMembers" },
+    );
   }
 }
 
@@ -198,7 +228,12 @@ function validateEditorialSelection(selection, candidates) {
 
   validateRelatedKeywordIds(selection, selectedCandidate);
   const factCards = createEvidenceFactCards(selectedCandidate, selection.evidenceSelections);
-  return { selectedCandidate, factCards };
+  const workContext = createWorkCastContext({
+    candidate: selectedCandidate,
+    selection,
+    factCards,
+  });
+  return { selectedCandidate, factCards, workContext };
 }
 
 export function buildEditorialPlanRepairPrompt(error) {
@@ -289,12 +324,14 @@ function createPlannerResult({
 }) {
   let selectedCandidate;
   let factCards;
+  let workContext;
   try {
-    ({ selectedCandidate, factCards } = validateEditorialSelection(selection, candidates));
+    ({ selectedCandidate, factCards, workContext } = validateEditorialSelection(selection, candidates));
   } catch (error) {
     const stage =
       error?.code === EDITORIAL_PLAN_VALIDATION_CODES.UNKNOWN_EVIDENCE_VIDEO_ID ||
-      error?.code === EDITORIAL_PLAN_VALIDATION_CODES.INVALID_EVIDENCE_EXCERPT
+      error?.code === EDITORIAL_PLAN_VALIDATION_CODES.INVALID_EVIDENCE_EXCERPT ||
+      error?.code === EDITORIAL_PLAN_VALIDATION_CODES.WORK_CAST_CONTEXT_REQUIRED
         ? OPERATIONAL_DRAFT_FAILURE_STAGES.FACT_ASSEMBLY
         : OPERATIONAL_DRAFT_FAILURE_STAGES.SELECTION;
     throw withFailureStage(error, stage);
@@ -302,7 +339,7 @@ function createPlannerResult({
 
   let plan;
   try {
-    plan = composeEditorialDraft({ candidate: selectedCandidate, selection, factCards });
+    plan = composeEditorialDraft({ candidate: selectedCandidate, selection, factCards, workContext });
   } catch (error) {
     throw withFailureStage(error, OPERATIONAL_DRAFT_FAILURE_STAGES.COMPOSITION);
   }
@@ -321,6 +358,7 @@ function createPlannerResult({
   return {
     selection,
     factCards,
+    workContext,
     reviewWarnings,
     plan,
     selectedCandidate,

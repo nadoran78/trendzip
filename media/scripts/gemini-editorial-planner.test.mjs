@@ -27,7 +27,7 @@ const candidate = {
       title: "메이드 인 코리아 메인 예고편",
       channelId: "disney-plus-korea",
       channelName: "Disney Plus Korea",
-      description: "메이드 인 코리아의 공개일과 출연진을 소개합니다.",
+      description: "현빈이 메이드 인 코리아에 주연으로 출연합니다.",
       tags: ["메이드 인 코리아", "현빈"],
       viewCount: 100_000,
       publishedAt: "2026-08-20T12:00:00",
@@ -40,12 +40,19 @@ const validSelection = {
   editorialFormat: "WHY_NOW",
   eventType: "TRAILER_RELEASE",
   relatedKeywordIds: [102],
+  castMembers: ["현빈"],
   evidenceSelections: [
     {
       evidenceVideoId: "video-101",
       sourceField: "TITLE",
       sourceExcerpt: "메인 예고편",
       evidenceRole: "EVENT_TRIGGER",
+    },
+    {
+      evidenceVideoId: "video-101",
+      sourceField: "DESCRIPTION",
+      sourceExcerpt: "현빈이 메이드 인 코리아에 주연으로 출연",
+      evidenceRole: "PERSON_WORK_LINK",
     },
   ],
 };
@@ -87,7 +94,8 @@ test("prompt asks Gemini only for candidate and evidence selection", () => {
   assert.match(prompt, /편집 형식 정의: WHY_NOW는 최근 공개·발표 계기/);
   assert.match(prompt, /사건 유형 정의: TRAILER_RELEASE는 예고편 공개/);
   assert.match(prompt, /sourceField는 원문을 복사한 위치/);
-  assert.match(prompt, /"description":"메이드 인 코리아의 공개일과 출연진을 소개합니다."/);
+  assert.match(prompt, /"description":"현빈이 메이드 인 코리아에 주연으로 출연합니다."/);
+  assert.match(prompt, /castMembers에 출연진 1~3명을 넣고/);
   assert.doesNotMatch(prompt, /"rank":1/);
   assert.doesNotMatch(prompt, /"trendScore":1000/);
 });
@@ -113,6 +121,10 @@ test("planner composes a deterministic bounded draft from a valid selection", as
   assert.deepEqual(result.selection, validSelection);
   assert.equal(result.selectedCandidate.keywordId, 101);
   assert.equal(result.factCards[0].sourceExcerpt, "메인 예고편");
+  assert.deepEqual(result.workContext, {
+    required: true,
+    castMembers: [{ name: "현빈", factId: "fact-2" }],
+  });
   assert.match(result.plan.topicKey, /^keyword-[a-f0-9]{12}$/);
   assert.ok(Array.from(result.plan.summary).length <= 100);
   assert.deepEqual(result.reviewWarnings, []);
@@ -173,6 +185,23 @@ test("planner repairs an excerpt absent from selected video metadata", async () 
   assert.equal(
     result.repairDiagnostics.code,
     EDITORIAL_PLAN_VALIDATION_CODES.INVALID_EVIDENCE_EXCERPT,
+  );
+});
+
+test("planner repairs a screen-work selection without verified cast context", async () => {
+  const responses = [{ ...validSelection, castMembers: [] }, validSelection];
+  const planner = createPlanner(async () => geminiResponse(responses.shift()));
+
+  const result = await planner.createPlan({
+    candidates: [candidate],
+    recentContents: [],
+    generatedAt: "2026-08-21T12:00:00",
+  });
+
+  assert.equal(result.generationAttemptCount, 2);
+  assert.equal(
+    result.repairDiagnostics.code,
+    EDITORIAL_PLAN_VALIDATION_CODES.WORK_CAST_CONTEXT_REQUIRED,
   );
 });
 

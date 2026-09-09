@@ -9,6 +9,7 @@ export const EDITORIAL_WRITER_VALIDATION_CODES = Object.freeze({
   FORBIDDEN_CLAIM: "EDITORIAL_WRITER_FORBIDDEN_CLAIM",
   UNSUPPORTED_SENTIMENT: "EDITORIAL_WRITER_UNSUPPORTED_SENTIMENT",
   UNSUPPORTED_NUMBER: "EDITORIAL_WRITER_UNSUPPORTED_NUMBER",
+  MISSING_REQUIRED_CAST_CONTEXT: "EDITORIAL_WRITER_MISSING_REQUIRED_CAST_CONTEXT",
   REPAIR_NO_EFFECT: "EDITORIAL_WRITER_REPAIR_NO_EFFECT",
 });
 
@@ -157,6 +158,31 @@ function evidenceClaimsFrom(reasons, factsById) {
   );
 }
 
+function validateRequiredCastContext({ summary, narration, brief }) {
+  if (brief.workContext?.required !== true) return;
+
+  const castMembers = Array.isArray(brief.workContext.castMembers)
+    ? brief.workContext.castMembers
+    : [];
+  const summaryHasCastMember = castMembers.some((castMember) => summary.includes(castMember.name));
+  const overviewHasVerifiedCastMember = castMembers.some(
+    (castMember) =>
+      narration.overview.text.includes(castMember.name) &&
+      narration.overview.factIds.includes(castMember.factId),
+  );
+  if (summaryHasCastMember && overviewHasVerifiedCastMember) return;
+
+  throw new EditorialWriterValidationError(
+    EDITORIAL_WRITER_VALIDATION_CODES.MISSING_REQUIRED_CAST_CONTEXT,
+    "Screen-work drafts must name a verified cast member in summary and overview narration.",
+    {
+      requiredCastMembers: castMembers,
+      summaryHasCastMember,
+      overviewHasVerifiedCastMember,
+    },
+  );
+}
+
 export function validateEditorialWriterDraft(writerDraft, brief) {
   requireObject(writerDraft, "editorialWriterDraft");
   requireObject(brief, "editorialBrief");
@@ -229,6 +255,7 @@ export function validateEditorialWriterDraft(writerDraft, brief) {
     narration,
   };
   validateClaims(normalizedDraft, brief);
+  validateRequiredCastContext({ summary, narration, brief });
 
   return Object.freeze({
     primaryKeywordId: brief.keywordId,

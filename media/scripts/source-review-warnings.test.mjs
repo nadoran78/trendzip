@@ -53,3 +53,31 @@ test("source review does not infer official-source status from a channel name", 
 
   assert.deepEqual(warnings, []);
 });
+
+test("source review reports each warning once when one video has multiple verified excerpts", () => {
+  const warnings = createSourceReviewWarnings({
+    candidate: { keyword: "메이드 인 코리아", relatedKeywords: [] },
+    selection: { relatedKeywordIds: [] },
+    generatedAt: "2026-08-26T15:00:00",
+    staleAfterDays: 1,
+    factCards: [
+      {
+        videoId: "video-101",
+        title: "메이드 인 코리아 역대급 예고편",
+        channelName: "공식 채널",
+        publishedAt: "2026-08-20T12:00:00",
+      },
+      {
+        videoId: "video-101",
+        title: "메이드 인 코리아 역대급 예고편",
+        channelName: "공식 채널",
+        publishedAt: "2026-08-20T12:00:00",
+      },
+    ],
+  });
+
+  assert.deepEqual(
+    warnings.map((warning) => warning.code),
+    [SOURCE_REVIEW_WARNING_CODES.CLICKBAIT_LIKE_TITLE, SOURCE_REVIEW_WARNING_CODES.STALE_EVIDENCE],
+  );
+});
