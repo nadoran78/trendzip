@@ -30,7 +30,7 @@
 - 등록일: 2026-09-09
 - 시작일: 2026-09-09
 - 마지막 갱신: 2026-09-09
-- 다음 행동: 실제 운영 초안을 별도 승인된 실행에서 만들고, 출연진·출처와 최종 문안을 사람 검수한다.
+- 다음 행동: DRAFT #8을 기존 manifest로 TTS부터 재개하고, 완성 영상과 출연진·출처를 사람 검수한다.
 
 #### 목적
 
@@ -53,17 +53,21 @@
 - 후보 제외와 hard failure를 만들었던 두 커밋을 revert했다.
 - Google Search grounding 보조 조사, Brief 출처 보존, 작성기·결정적 fallback 반영과 비차단 경고를 구현했다.
 - 실제 외부 Gemini 호출·DRAFT 예약·TTS·렌더링은 비용과 운영 상태 변경을 피하기 위해 실행하지 않았다.
+- 2026-09-09 실제 DRAFT #8에서 작성기의 유효한 3개 이유가 렌더 입력의 이전 2개 고정 검증에 막힌 것을 확인했다. 렌더 경로를 작성 계약(2~3개)에 맞춘다.
+- 렌더 입력 검증과 TypeScript props를 2~3개 계약으로 맞췄고, 실패했던 DRAFT #8 manifest가 3개 이유로 다시 검증되는 것을 확인했다.
 
 #### 완료 조건
 
 - 작품 후보의 grounded 출연진은 최종 초안과 manifest Brief에 반영되고, 비작품 후보·빈 결과·검색 오류는 기존 생성 흐름을 중단하지 않는다.
 - 검색 도구 요청과 출처 연결·작성기/결정적 fallback·비차단 경고를 단위 테스트로 검증한다.
+- 작성기가 허용하는 2~3개 이유가 기존·신규 DRAFT manifest에서 TTS·렌더 입력까지 통과한다.
 
 #### 검증
 
 - 상태: PASS
-- `cd media && npm test` — 147건 통과
+- `cd media && npm test` — 149건 통과
 - `cd media && npm run typecheck` 통과
+- DRAFT #8 manifest의 `loadOperationalRenderInput()` 재검증 통과(이유 3개)
 - `./dev/check-context` 및 `./dev/verify --quick` 통과
 
 #### 관련 코드

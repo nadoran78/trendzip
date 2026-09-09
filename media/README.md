@@ -92,7 +92,7 @@ MEDIA-004는 운영 API에서 10대·20대 키워드와 최근 30일 제작 이�
 
 애플리케이션은 1차 선택을 검증된 fact card와 Editorial Brief로 바꾸고, 선택 근거에서 직접 확인되지 않는 관련 키워드는 제거한다. 분류가 `작품`·`드라마`·`영화`·`시리즈`인 후보는 별도 Gemini Google Search grounding 호출로 출연진을 최대 3명까지 보조 조사한다. 응답에서 배우 이름이 실제 grounding 출처 구간과 연결될 때만 Brief에 넣고, 출처 제목·URL은 `editorialBrief.castResearch`에 사람 검수용으로 보존한다. 이 출처는 영상 fact card를 대체하지 않으며 화면에는 노출하지 않는다.
 
-2차 Gemini 작성기는 이 Brief만 입력받아 문안을 작성한다. 보조 조사가 성공하면 summary와 overview에 확인된 배우 한 명 이상을 포함하고, 실패·미확인·미적용이면 출연진 없이 기존 초안을 그대로 생성한다. 검색 장애와 미확인은 후보 제외나 예약 실패가 아니라 각각 `CAST_RESEARCH_UNAVAILABLE`, `CAST_RESEARCH_NO_RESULT` 검수 경고로 남긴다. 작성 결과는 길이, 근거 ID, 내부 지표·세대 반응 주장, 근거 없는 수치와 긍정·부정 반응 단정을 검사한다. 계약 위반만 한 번 보정하며 HTTP 오류나 최종 검증 실패 시 기존 결정적 composer 결과를 fallback으로 사용하고 검토 경고를 남긴다.
+2차 Gemini 작성기는 이 Brief만 입력받아 문안을 작성한다. 보조 조사가 성공하면 summary와 overview에 확인된 배우 한 명 이상을 포함하고, 실패·미확인·미적용이면 출연진 없이 기존 초안을 그대로 생성한다. 검색 장애와 미확인은 후보 제외나 예약 실패가 아니라 각각 `CAST_RESEARCH_UNAVAILABLE`, `CAST_RESEARCH_NO_RESULT` 검수 경고로 남긴다. 작성 결과의 이유는 2~3개이며 렌더 입력도 같은 범위를 허용한다. 작성 결과는 길이, 근거 ID, 내부 지표·세대 반응 주장, 근거 없는 수치와 긍정·부정 반응 단정을 검사한다. 계약 위반만 한 번 보정하며 HTTP 오류나 최종 검증 실패 시 기존 결정적 composer 결과를 fallback으로 사용하고 검토 경고를 남긴다.
 
 `media/.env.local`에 다음 값을 설정한다. Cloudflare Access가 API를 보호하는 운영 환경에서는 service token 두 값도 함께 설정한다. 실제 키, 토큰과 운영 API 인증값은 Git에 커밋하지 않는다.
 
