@@ -57,6 +57,23 @@ const validSelection = {
   ],
 };
 
+const candidateWithoutCastRelation = {
+  ...candidate,
+  keywordId: 201,
+  keyword: "배우 정보 미확인 작품",
+  relatedVideos: [
+    {
+      videoId: "video-201",
+      title: "배우 정보 미확인 작품 | 공식 예고편",
+      channelId: "official-channel",
+      channelName: "공식 채널",
+      description: "작품의 줄거리와 공개일을 소개합니다.",
+      tags: ["배우 정보 미확인 작품", "배우 이름"],
+      publishedAt: "2026-08-20T12:00:00",
+    },
+  ],
+};
+
 function geminiResponse(selection) {
   return new Response(
     JSON.stringify({
@@ -130,6 +147,47 @@ test("planner composes a deterministic bounded draft from a valid selection", as
   assert.deepEqual(result.reviewWarnings, []);
   assert.equal(result.generationAttemptCount, 1);
   assert.equal(result.repairDiagnostics, null);
+});
+
+test("planner excludes screen-work candidates without a cast relation source before Gemini selection", async () => {
+  let requestBody;
+  const planner = createPlanner(async (url, init) => {
+    requestBody = JSON.parse(init.body);
+    return geminiResponse(validSelection);
+  });
+
+  const result = await planner.createPlan({
+    candidates: [candidateWithoutCastRelation, candidate],
+    recentContents: [],
+    generatedAt: "2026-08-21T12:00:00",
+  });
+
+  assert.equal(result.selectedCandidate.keywordId, 101);
+  assert.doesNotMatch(requestBody.contents[0].parts[0].text, /배우 정보 미확인 작품/);
+});
+
+test("planner fails before Gemini when every candidate lacks required cast metadata", async () => {
+  let requestCount = 0;
+  const planner = createPlanner(async () => {
+    requestCount += 1;
+    return geminiResponse(validSelection);
+  });
+
+  await assert.rejects(
+    () =>
+      planner.createPlan({
+        candidates: [candidateWithoutCastRelation],
+        recentContents: [],
+        generatedAt: "2026-08-21T12:00:00",
+      }),
+    (error) => {
+      assert.equal(error.code, EDITORIAL_PLAN_VALIDATION_CODES.NO_CAST_ELIGIBLE_CANDIDATE);
+      assert.equal(error.generationAttemptCount, 0);
+      assert.equal(error.failureStage, "SELECTION");
+      return true;
+    },
+  );
+  assert.equal(requestCount, 0);
 });
 
 test("planner repairs an unknown related keyword ID once", async () => {

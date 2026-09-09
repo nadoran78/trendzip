@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createWorkCastContext, requiresWorkCastContext } from "./editorial-work-context.mjs";
+import {
+  createWorkCastContext,
+  hasPotentialCastRelationSource,
+  requiresWorkCastContext,
+} from "./editorial-work-context.mjs";
 import { EDITORIAL_PLAN_VALIDATION_CODES } from "./editorial-plan-validation.mjs";
 
 const candidate = { keyword: "스캔들", category: "작품" };
@@ -54,5 +58,30 @@ test("non-screen-work categories do not require cast context", () => {
       factCards: [],
     }),
     { required: false, castMembers: [] },
+  );
+});
+
+test("screen-work candidates need a title or description with a cast relation before selection", () => {
+  assert.equal(
+    hasPotentialCastRelationSource({
+      ...candidate,
+      relatedVideos: [
+        {
+          title: "스캔들 | 공식 예고편",
+          description: "조선시대를 배경으로 한 사랑 이야기입니다.",
+          tags: ["손예진", "지창욱"],
+        },
+      ],
+    }),
+    false,
+  );
+  assert.equal(
+    hasPotentialCastRelationSource({
+      ...candidate,
+      relatedVideos: [
+        { title: "손예진·지창욱 주연 스캔들", description: "공식 예고편" },
+      ],
+    }),
+    true,
   );
 });

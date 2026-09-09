@@ -6,7 +6,10 @@ import {
   EVIDENCE_SOURCE_FIELDS,
 } from "./editorial-contract.mjs";
 import { createEvidenceFactCards } from "./editorial-fact-card.mjs";
-import { createWorkCastContext } from "./editorial-work-context.mjs";
+import {
+  createWorkCastContext,
+  hasPotentialCastRelationSource,
+} from "./editorial-work-context.mjs";
 import {
   EDITORIAL_PLAN_VALIDATION_CODES,
   EditorialPlanValidationError,
@@ -145,6 +148,25 @@ export function buildEditorialPlanPrompt({ candidates, recentContents, generated
   ].join("\n");
 }
 
+function filterCandidatesWithCastEvidence(candidates) {
+  return candidates.filter((candidate) => hasPotentialCastRelationSource(candidate));
+}
+
+function createNoCastEligibleCandidateError(candidates) {
+  const excludedCandidates = candidates
+    .filter((candidate) => !hasPotentialCastRelationSource(candidate))
+    .map((candidate) => ({
+      keywordId: candidate.keywordId,
+      keyword: candidate.keyword,
+      category: candidate.category,
+    }));
+  return new EditorialPlanValidationError(
+    EDITORIAL_PLAN_VALIDATION_CODES.NO_CAST_ELIGIBLE_CANDIDATE,
+    "No operational candidate has the verified metadata required for screen-work cast context.",
+    { excludedCandidates },
+  );
+}
+
 function requireSelectionStructure(selection) {
   if (typeof selection !== "object" || selection === null || Array.isArray(selection)) {
     throw new Error("Gemini editorial selection must be an object.");
@@ -243,6 +265,12 @@ export function buildEditorialPlanRepairPrompt(error) {
     `검증 오류 메시지: ${error.message}`,
     `검증 오류 상세: ${JSON.stringify(error.details)}`,
     "오류 상세의 allowedValues와 allowedSourceText만 사용해 잘못된 ID 또는 sourceExcerpt를 수정한다.",
+    ...(error.code === EDITORIAL_PLAN_VALIDATION_CODES.WORK_CAST_CONTEXT_REQUIRED
+      ? [
+          "작품형 후보를 유지하려면 TITLE 또는 DESCRIPTION에서 출연·주연·캐스팅을 직접 말하고 castMembers 이름을 포함한 PERSON_WORK_LINK 원문을 선택한다.",
+          "그런 원문이 없으면 태그로 보완하지 말고, 운영 후보 중 검증 가능한 다른 후보를 선택한다.",
+        ]
+      : []),
     "자유 문안을 추가하지 말고 수정한 전체 선택 결과를 같은 JSON 구조로 반환한다.",
   ].join("\n");
 }
@@ -421,7 +449,19 @@ export function createGeminiEditorialPlanner({
         throw new Error("At least one operational candidate is required.");
       }
 
-      const prompt = buildEditorialPlanPrompt({ candidates, recentContents, generatedAt });
+      const eligibleCandidates = filterCandidatesWithCastEvidence(candidates);
+      if (eligibleCandidates.length === 0) {
+        throw withFailureStage(
+          withGenerationAttemptCount(createNoCastEligibleCandidateError(candidates), 0),
+          OPERATIONAL_DRAFT_FAILURE_STAGES.SELECTION,
+        );
+      }
+
+      const prompt = buildEditorialPlanPrompt({
+        candidates: eligibleCandidates,
+        recentContents,
+        generatedAt,
+      });
       let selection;
       try {
         selection = await requestSelection([{ role: "user", parts: [{ text: prompt }] }]);
@@ -436,7 +476,7 @@ export function createGeminiEditorialPlanner({
       try {
         return createPlannerResult({
           selection,
-          candidates,
+          candidates: eligibleCandidates,
           generatedAt,
           generationAttemptCount: 1,
           repairDiagnostics: null,
@@ -486,7 +526,7 @@ export function createGeminiEditorialPlanner({
       try {
         return createPlannerResult({
           selection: repairedSelection,
-          candidates,
+          candidates: eligibleCandidates,
           generatedAt,
           generationAttemptCount: 2,
           repairDiagnostics: toErrorDiagnostics(repairableError),

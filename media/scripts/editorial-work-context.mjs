@@ -17,6 +17,16 @@ export function requiresWorkCastContext(candidate) {
   return SCREEN_WORK_CATEGORIES.has(candidate.category.trim());
 }
 
+export function hasPotentialCastRelationSource(candidate) {
+  if (!requiresWorkCastContext(candidate)) return true;
+  if (!Array.isArray(candidate?.relatedVideos)) return false;
+  return candidate.relatedVideos.some((video) =>
+    [video?.title, video?.description].some(
+      (sourceText) => isNonEmptyString(sourceText) && CAST_RELATION_PATTERN.test(sourceText),
+    ),
+  );
+}
+
 function castEvidenceFacts(factCards) {
   return factCards.filter(
     (factCard) =>
