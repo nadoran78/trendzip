@@ -31,7 +31,7 @@ export function createSourceReviewWarnings({
     .map(normalizeTopicText)
     .filter((word) => word.length > 0);
 
-  const warnings = factCards.flatMap((card) => {
+  return factCards.flatMap((card) => {
     const warnings = [];
     if (CLICKBAIT_PATTERNS.some((pattern) => pattern.test(card.title))) {
       warnings.push({
@@ -61,9 +61,4 @@ export function createSourceReviewWarnings({
     }
     return warnings;
   });
-  const uniqueWarnings = new Map();
-  warnings.forEach((warning) => {
-    uniqueWarnings.set(`${warning.code}:${warning.videoId}`, warning);
-  });
-  return [...uniqueWarnings.values()];
 }

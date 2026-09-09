@@ -42,7 +42,6 @@ export function createDryRunSuccessIteration({
       topicKey: reservation.topicKey,
       eventKey: reservation.eventKey,
       relatedKeywordIds: selection.relatedKeywordIds,
-      castMembers: selection.castMembers,
       evidenceSelections: selection.evidenceSelections,
     },
     finalDraft: plan,

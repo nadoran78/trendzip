@@ -1,5 +1,4 @@
 import { validateEditorialFormatEligibility } from "./editorial-format-eligibility.mjs";
-import { createWorkCastContext } from "./editorial-work-context.mjs";
 
 const PROHIBITED_CLAIMS = Object.freeze([
   "내부 rank, trendScore, rankDelta를 공인 순위처럼 표현하지 않는다.",
@@ -44,8 +43,8 @@ function resolveRelatedKeywords(candidate, relatedKeywordIds, factCards) {
   return { relatedKeywords, droppedKeywords };
 }
 
-function createAllowedEntities(candidate, relatedKeywords, workContext) {
-  const entities = [
+function createAllowedEntities(candidate, relatedKeywords) {
+  return [
     {
       name: candidate.keyword,
       type: candidate.category ?? "KEYWORD",
@@ -56,19 +55,7 @@ function createAllowedEntities(candidate, relatedKeywords, workContext) {
       type: keyword.category ?? "KEYWORD",
       source: "RELATED_KEYWORD",
     })),
-    ...workContext.castMembers.map((castMember) => ({
-      name: castMember.name,
-      type: "인물",
-      source: "VERIFIED_CAST",
-    })),
   ];
-  const seenNames = new Set();
-  return entities.filter((entity) => {
-    const normalizedName = normalizeEvidenceText(entity.name);
-    if (seenNames.has(normalizedName)) return false;
-    seenNames.add(normalizedName);
-    return true;
-  });
 }
 
 export function createEditorialBrief({
@@ -89,11 +76,6 @@ export function createEditorialBrief({
   }
 
   const verifiedFacts = factCards.map((factCard) => ({ ...factCard }));
-  const workContext = createWorkCastContext({
-    candidate,
-    selection,
-    factCards: verifiedFacts,
-  });
   const { relatedKeywords, droppedKeywords } = resolveRelatedKeywords(
     candidate,
     selection.relatedKeywordIds,
@@ -117,8 +99,7 @@ export function createEditorialBrief({
     generatedAt,
     facts: verifiedFacts,
     relatedKeywords,
-    allowedEntities: createAllowedEntities(candidate, relatedKeywords, workContext),
-    workContext,
+    allowedEntities: createAllowedEntities(candidate, relatedKeywords),
     prohibitedClaims: [...PROHIBITED_CLAIMS],
     formatEligibility,
     reviewWarnings: [

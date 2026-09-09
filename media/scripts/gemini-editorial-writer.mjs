@@ -69,7 +69,6 @@ export function buildEditorialWriterPrompt(editorialBrief) {
     "facts의 sourceExcerpt가 직접 뒷받침하는 범위보다 주장을 확대하지 않는다.",
     "각 reason과 narration 구간에는 실제 사용한 facts의 factId를 반드시 연결한다.",
     "관련 키워드와 고유명사는 allowedEntities 또는 facts에 등장하는 표현만 사용한다.",
-    "workContext.required가 true이면 summary와 narration.overview에 workContext.castMembers 중 한 명 이상을 쓰고, overview의 factIds에는 그 인물의 factId를 포함한다.",
     "내부 rank, trendScore, rankDelta, 검색 순위, 검색량, 조회수는 언급하지 않는다.",
     "세대 값은 수집 구간일 뿐 세대 전체의 인기나 반응을 단정하는 근거가 아니다.",
     "30~40대는 설명 대상이지 트렌드 관측 대상이 아니다.",

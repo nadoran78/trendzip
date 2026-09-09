@@ -26,7 +26,6 @@ const candidate = {
       videoId: "video-101",
       title: "메이드 인 코리아 메인 예고편",
       channelName: "Disney Plus Korea",
-      description: "현빈이 메이드 인 코리아에 주연으로 출연합니다.",
       viewCount: 100_000,
       publishedAt: "2026-08-20T12:00:00",
     },
@@ -74,19 +73,12 @@ const selection = {
   editorialFormat: "WHY_NOW",
   eventType: "TRAILER_RELEASE",
   relatedKeywordIds: [],
-  castMembers: ["현빈"],
   evidenceSelections: [
     {
       evidenceVideoId: "video-101",
       sourceField: "TITLE",
       sourceExcerpt: "메인 예고편",
       evidenceRole: "EVENT_TRIGGER",
-    },
-    {
-      evidenceVideoId: "video-101",
-      sourceField: "DESCRIPTION",
-      sourceExcerpt: "현빈이 메이드 인 코리아에 주연으로 출연",
-      evidenceRole: "PERSON_WORK_LINK",
     },
   ],
 };
@@ -101,17 +93,6 @@ const factCards = [
     sourceField: "TITLE",
     sourceExcerpt: "메인 예고편",
     evidenceRole: "EVENT_TRIGGER",
-    publishedAt: "2026-08-20T12:00:00",
-  },
-  {
-    factId: "fact-2",
-    videoId: "video-101",
-    channelId: "disney-plus-korea",
-    channelName: "Disney Plus Korea",
-    title: "메이드 인 코리아 메인 예고편",
-    sourceField: "DESCRIPTION",
-    sourceExcerpt: "현빈이 메이드 인 코리아에 주연으로 출연",
-    evidenceRole: "PERSON_WORK_LINK",
     publishedAt: "2026-08-20T12:00:00",
   },
 ];
@@ -232,7 +213,6 @@ test("dry run reuses one API context, compares repeated plans, and never reserve
     topicKey: "made-in-korea",
     eventKey: "made-in-korea:why-now:crawl-501",
     relatedKeywordIds: [],
-    castMembers: ["현빈"],
     evidenceSelections: selection.evidenceSelections,
   });
   assert.equal(report.iterations[0].finalDraft.topicKey, "made-in-korea");
