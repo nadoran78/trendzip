@@ -107,7 +107,7 @@ test("writer validation allows neutral attention but rejects unsupported sentime
   );
 });
 
-test("writer validation requires a grounded cast member in the summary and overview", () => {
+test("writer validation requires a researched cast member in the summary and overview", () => {
   const castBrief = {
     ...editorialBrief,
     castResearch: {

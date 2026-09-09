@@ -30,7 +30,7 @@
 - 등록일: 2026-09-09
 - 시작일: 2026-09-09
 - 마지막 갱신: 2026-09-09
-- 다음 행동: DRAFT #8을 기존 manifest로 TTS부터 재개하고, 완성 영상과 출연진·출처를 사람 검수한다.
+- 다음 행동: 실제 운영 초안을 만들 때는 스캔들 후보를 명시적으로 선택할 수 있는 운영 절차를 정하거나, 일반 생성 결과를 사람 검수한다.
 
 #### 목적
 
@@ -39,8 +39,8 @@
 #### 범위
 
 - 이전의 후보 제외·강제 영상 메타데이터 출연진 근거 검증을 철회한다.
-- Gemini Google Search grounding으로 작품별 출연진을 최대 3명 보조 조사하고, 이름이 grounding 출처 구간에 연결된 경우만 사용한다.
-- 성공한 결과는 Editorial Brief·예약 manifest에 출처 제목·URL과 함께 저장하고, 작성기와 결정적 fallback이 summary·overview에 배우 한 명 이상을 넣도록 한다.
+- Gemini Google Search grounding으로 작품별 출연진을 최대 3명 보조 조사하고, 이름을 작성기·결정적 fallback에 전달한다. 연결된 grounding 출처 제목·URL은 함께 저장한다.
+- 출처 연결이 없는 이름은 `CAST_RESEARCH_UNGROUNDED` 경고와 함께 Brief·예약 manifest에 저장하고, 작성기와 결정적 fallback이 summary·overview에 배우 한 명 이상을 넣도록 한다.
 - 검색 장애·빈 결과는 초안 생성과 DRAFT 예약을 막지 않고 사람 검수 경고로 남긴다.
 
 #### 제외 범위
@@ -52,23 +52,26 @@
 
 - 후보 제외와 hard failure를 만들었던 두 커밋을 revert했다.
 - Google Search grounding 보조 조사, Brief 출처 보존, 작성기·결정적 fallback 반영과 비차단 경고를 구현했다.
-- 실제 외부 Gemini 호출·DRAFT 예약·TTS·렌더링은 비용과 운영 상태 변경을 피하기 위해 실행하지 않았다.
+- 실제 DRAFT 예약·TTS·렌더링은 비용과 운영 상태 변경을 피하기 위해 실행하지 않았다.
 - 2026-09-09 실제 DRAFT #8에서 작성기의 유효한 3개 이유가 렌더 입력의 이전 2개 고정 검증에 막힌 것을 확인했다. 렌더 경로를 작성 계약(2~3개)에 맞춘다.
 - 렌더 입력 검증과 TypeScript props를 2~3개 계약으로 맞췄고, 실패했던 DRAFT #8 manifest가 3개 이유로 다시 검증되는 것을 확인했다.
+- 실제 스캔들 평가에서 Gemini는 손예진·지창욱·나나를 반환했지만 `groundingMetadata`를 보내지 않아 기존 필터가 이름을 모두 버리는 것을 확인했다. 출처 유무는 검수 경고로 분리한다.
+- 수정 뒤 스캔들 후보만 사용한 실제 Gemini 무예약 평가에서 세 배우가 `summary`·`overview`에 반영되고 `CAST_RESEARCH_UNGROUNDED` 경고가 남는 것을 확인했다.
 
 #### 완료 조건
 
-- 작품 후보의 grounded 출연진은 최종 초안과 manifest Brief에 반영되고, 비작품 후보·빈 결과·검색 오류는 기존 생성 흐름을 중단하지 않는다.
-- 검색 도구 요청과 출처 연결·작성기/결정적 fallback·비차단 경고를 단위 테스트로 검증한다.
+- 작품 후보의 출연진 보조 조사 결과는 최종 초안과 manifest Brief에 반영되고, 비작품 후보·빈 결과·검색 오류는 기존 생성 흐름을 중단하지 않는다.
+- 검색 도구 요청, 출처 연결·미연결 결과, 작성기/결정적 fallback과 비차단 경고를 단위 테스트로 검증한다.
 - 작성기가 허용하는 2~3개 이유가 기존·신규 DRAFT manifest에서 TTS·렌더 입력까지 통과한다.
 
 #### 검증
 
 - 상태: PASS
-- `cd media && npm test` — 149건 통과
+- `cd media && npm test` — 150건 통과
 - `cd media && npm run typecheck` 통과
-- DRAFT #8 manifest의 `loadOperationalRenderInput()` 재검증 통과(이유 3개)
-- `./dev/check-context` 및 `./dev/verify --quick` 통과
+- 스캔들 TEEN `462`·TWENTY `465` 대상 실제 Gemini 무예약 평가: 손예진·지창욱·나나 반영, `CAST_RESEARCH_UNGROUNDED` 경고 확인
+- 이전 DRAFT #8 manifest의 `loadOperationalRenderInput()` 재검증 통과(이유 3개)
+- `./dev/check-context` 및 `./dev/verify --quick`은 출처 미연결 보정 전 통과했으며, 보정 뒤 다시 실행한다.
 
 #### 관련 코드
 

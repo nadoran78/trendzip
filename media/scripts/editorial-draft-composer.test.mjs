@@ -83,7 +83,7 @@ test("composer truncates long metadata instead of failing the draft", () => {
   assert.equal(plan.reasons.every((reason) => Array.from(reason).length <= 100), true);
 });
 
-test("composer includes a grounded cast member when research found one", () => {
+test("composer includes a researched cast member when research found one", () => {
   const plan = composeEditorialDraft({
     candidate,
     selection: {

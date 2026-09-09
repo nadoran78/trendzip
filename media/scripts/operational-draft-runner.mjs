@@ -135,6 +135,15 @@ export async function evaluateOperationalDraft({
           },
         ]
       : []),
+    ...(castResearch?.status === "FOUND" && castResearch.unattributedCastMembers?.length > 0
+      ? [
+          {
+            code: "CAST_RESEARCH_UNGROUNDED",
+            message: "Cast research returned names without a Google Search source link; human review is required.",
+            castMembers: castResearch.unattributedCastMembers,
+          },
+        ]
+      : []),
   ];
   if (editorialWriter) {
     try {

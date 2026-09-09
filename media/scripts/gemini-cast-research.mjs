@@ -30,6 +30,7 @@ function notFoundResult() {
     status: CAST_RESEARCH_STATUSES.NOT_FOUND,
     castMembers: [],
     sources: [],
+    unattributedCastMembers: [],
   });
 }
 
@@ -128,7 +129,7 @@ function parseCastMembers(text) {
   return names;
 }
 
-function sourcesFromGrounding(candidate, castMembers) {
+function attachGroundingSources(candidate, castMembers) {
   const groundingMetadata = candidate.groundingMetadata;
   const chunks = groundingMetadata?.groundingChunks ?? [];
   const sourcesByIndex = new Map(
@@ -140,7 +141,7 @@ function sourcesFromGrounding(candidate, castMembers) {
   );
   const supports = groundingMetadata?.groundingSupports ?? [];
 
-  const members = castMembers.flatMap((name) => {
+  const members = castMembers.map((name) => {
     const normalizedName = normalizeText(name);
     const sourceMap = new Map();
     for (const support of supports) {
@@ -151,12 +152,18 @@ function sourcesFromGrounding(candidate, castMembers) {
         if (source) sourceMap.set(source.url, source);
       }
     }
-    return sourceMap.size > 0 ? [{ name, sources: [...sourceMap.values()] }] : [];
+    return { name, sources: [...sourceMap.values()] };
   });
   const sources = new Map(
     members.flatMap((member) => member.sources.map((source) => [source.url, source])),
   );
-  return { members, sources: [...sources.values()] };
+  return {
+    members,
+    sources: [...sources.values()],
+    unattributedCastMembers: members
+      .filter((member) => member.sources.length === 0)
+      .map((member) => member.name),
+  };
 }
 
 async function createHttpError(response) {
@@ -193,6 +200,7 @@ export function createGeminiCastResearch({
           status: CAST_RESEARCH_STATUSES.NOT_APPLICABLE,
           castMembers: [],
           sources: [],
+          unattributedCastMembers: [],
         });
       }
 
@@ -220,8 +228,10 @@ export function createGeminiCastResearch({
       const requestedNames = parseCastMembers(text);
       if (requestedNames.length === 0) return notFoundResult();
 
-      const { members, sources } = sourcesFromGrounding(responseCandidate, requestedNames);
-      if (members.length === 0) return notFoundResult();
+      const { members, sources, unattributedCastMembers } = attachGroundingSources(
+        responseCandidate,
+        requestedNames,
+      );
       return Object.freeze({
         status: CAST_RESEARCH_STATUSES.FOUND,
         castMembers: members.map((member) => Object.freeze({
@@ -229,6 +239,7 @@ export function createGeminiCastResearch({
           sources: Object.freeze(member.sources.map((source) => Object.freeze({ ...source }))),
         })),
         sources: Object.freeze(sources.map((source) => Object.freeze({ ...source }))),
+        unattributedCastMembers: Object.freeze([...unattributedCastMembers]),
       });
     },
   });

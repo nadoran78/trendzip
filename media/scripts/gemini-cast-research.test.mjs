@@ -56,7 +56,7 @@ test("cast research skips Google Search for a non-screen-work candidate", async 
   assert.deepEqual(result.castMembers, []);
 });
 
-test("cast research keeps only names connected to Google Search grounding sources", async () => {
+test("cast research preserves cast names and attaches Google Search grounding sources when present", async () => {
   let requestBody;
   const research = createResearch(async (url, init) => {
     requestBody = JSON.parse(init.body);
@@ -78,9 +78,10 @@ test("cast research keeps only names connected to Google Search grounding source
       sources: [{ title: "작품 소개", url: "https://example.com/scandal-cast" }],
     },
   ]);
+  assert.deepEqual(result.unattributedCastMembers, []);
 });
 
-test("cast research drops an ungrounded cast name without failing the draft flow", async () => {
+test("cast research preserves an ungrounded cast name for review instead of dropping it", async () => {
   const research = createResearch(async () =>
     response({
       castMembers: ["손예진"],
@@ -90,8 +91,10 @@ test("cast research drops an ungrounded cast name without failing the draft flow
 
   const result = await research.research({ candidate: workCandidate });
 
-  assert.equal(result.status, CAST_RESEARCH_STATUSES.NOT_FOUND);
-  assert.deepEqual(result.castMembers, []);
+  assert.equal(result.status, CAST_RESEARCH_STATUSES.FOUND);
+  assert.deepEqual(result.castMembers, [{ name: "손예진", sources: [] }]);
+  assert.deepEqual(result.sources, []);
+  assert.deepEqual(result.unattributedCastMembers, ["손예진"]);
 });
 
 test("cast research exposes request failures so the runner can add a warning", async () => {

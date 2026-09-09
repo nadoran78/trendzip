@@ -297,6 +297,39 @@ test("operational runner enriches a screen-work draft with grounded cast researc
   );
 });
 
+test("operational runner uses an unattributed cast result and records a review warning", async () => {
+  const apiClient = createApiClient();
+  const result = await prepareOperationalDraft({
+    config,
+    apiClient,
+    editorialPlanner: { async createPlan(input) { return planResult(input); } },
+    castResearchClient: {
+      async research() {
+        return {
+          status: "FOUND",
+          castMembers: [{ name: "현빈", sources: [] }],
+          sources: [],
+          unattributedCastMembers: ["현빈"],
+        };
+      },
+    },
+    duplicatePolicy: () => ({
+      action: DUPLICATE_POLICY_ACTIONS.ALLOW,
+      reason: DUPLICATE_POLICY_REASONS.NO_DUPLICATE,
+      conflictingContentId: null,
+    }),
+    now: new Date("2026-08-21T03:00:00.000Z"),
+  });
+
+  assert.match(result.manifest.editorial.summary, /현빈/);
+  assert.deepEqual(result.manifest.editorialBrief.castResearch.unattributedCastMembers, ["현빈"]);
+  assert.deepEqual(result.manifest.reviewWarnings.at(-1), {
+    code: "CAST_RESEARCH_UNGROUNDED",
+    message: "Cast research returned names without a Google Search source link; human review is required.",
+    castMembers: ["현빈"],
+  });
+});
+
 test("operational runner preserves a draft when cast research is unavailable", async () => {
   const apiClient = createApiClient();
   const castResearchError = new Error("search unavailable");
