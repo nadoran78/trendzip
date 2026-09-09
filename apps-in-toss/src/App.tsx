@@ -12,6 +12,11 @@ import {
   schedulePlayerReturnScrollRestoration,
   scheduleScrollRestoration,
 } from './lib/scroll-restoration';
+import {
+  getFeedAdSdkStatus,
+  initializeFeedAds,
+  type FeedAdSdkStatus,
+} from './lib/toss-ads';
 import { FeedScreen } from './screens/feed-screen';
 import { KeywordDetailScreen } from './screens/keyword-detail-screen';
 import { RankingScreen } from './screens/ranking-screen';
@@ -26,12 +31,25 @@ type PendingScrollRestoration = {
 
 function App() {
   const [route, setRoute] = useState<AppRoute>(() => readCurrentHistoryEntry().route);
+  const [adSdkStatus, setAdSdkStatus] = useState<FeedAdSdkStatus>(getFeedAdSdkStatus);
   const pendingScrollRestorationRef = useRef<PendingScrollRestoration | null>(null);
   const routeRef = useRef(route);
 
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    void initializeFeedAds().then((status) => {
+      if (mounted) setAdSdkStatus(status);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const currentEntry = readCurrentHistoryEntry();
@@ -118,6 +136,7 @@ function App() {
 
         {contentRoute.screen === 'feed' ? (
           <FeedScreen
+            adSdkStatus={adSdkStatus}
             generation={contentRoute.generation}
             onOpenVideo={openVideo}
             onOpenKeyword={openKeyword}
