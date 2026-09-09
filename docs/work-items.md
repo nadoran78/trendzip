@@ -23,6 +23,60 @@
 
 ## ACTIVE
 
+### MEDIA-008 작품형 숏폼 출연진 보조 조사
+
+- 상태: REVIEW
+- 브랜치: codex/media-008-work-cast-context
+- 등록일: 2026-09-09
+- 시작일: 2026-09-09
+- 마지막 갱신: 2026-09-09
+- 다음 행동: 실제 운영 초안을 별도 승인된 실행에서 만들고, 출연진·출처와 최종 문안을 사람 검수한다.
+
+#### 목적
+
+- 작품·드라마·영화·시리즈 키워드의 숏폼이 작품명만 반복하지 않고, 확인 가능한 경우 출연 배우 최소 한 명을 자연스럽게 소개한다.
+
+#### 범위
+
+- 이전의 후보 제외·강제 영상 메타데이터 출연진 근거 검증을 철회한다.
+- Gemini Google Search grounding으로 작품별 출연진을 최대 3명 보조 조사하고, 이름이 grounding 출처 구간에 연결된 경우만 사용한다.
+- 성공한 결과는 Editorial Brief·예약 manifest에 출처 제목·URL과 함께 저장하고, 작성기와 결정적 fallback이 summary·overview에 배우 한 명 이상을 넣도록 한다.
+- 검색 장애·빈 결과는 초안 생성과 DRAFT 예약을 막지 않고 사람 검수 경고로 남긴다.
+
+#### 제외 범위
+
+- 출연진을 영상 fact card로 바꾸기, 검색 출처를 영상 화면에 표시하기, 후보 자동 제외·운영 API 스키마 변경
+- 실제 Gemini 호출·DRAFT 예약·TTS·렌더링 실행
+
+#### 진행 상황
+
+- 후보 제외와 hard failure를 만들었던 두 커밋을 revert했다.
+- Google Search grounding 보조 조사, Brief 출처 보존, 작성기·결정적 fallback 반영과 비차단 경고를 구현했다.
+- 실제 외부 Gemini 호출·DRAFT 예약·TTS·렌더링은 비용과 운영 상태 변경을 피하기 위해 실행하지 않았다.
+
+#### 완료 조건
+
+- 작품 후보의 grounded 출연진은 최종 초안과 manifest Brief에 반영되고, 비작품 후보·빈 결과·검색 오류는 기존 생성 흐름을 중단하지 않는다.
+- 검색 도구 요청과 출처 연결·작성기/결정적 fallback·비차단 경고를 단위 테스트로 검증한다.
+
+#### 검증
+
+- 상태: PASS
+- `cd media && npm test` — 147건 통과
+- `cd media && npm run typecheck` 통과
+- `./dev/check-context` 및 `./dev/verify --quick` 통과
+
+#### 관련 코드
+
+- `media/scripts/gemini-cast-research.mjs`
+- `media/scripts/operational-draft-runner.mjs`
+- `media/scripts/editorial-brief.mjs`
+- `media/scripts/gemini-editorial-writer.mjs`
+
+#### 인계 메모
+
+- Google Search grounding은 외부 Gemini 호출이므로 실제 운영 실행은 비용·DRAFT 예약을 수반할 수 있다. 사람 검수 전에 자동 실행하지 않는다.
+
 ### APPINTOSS-004 앱인토스 심사 제출 요건 확정
 
 - 상태: IN_PROGRESS

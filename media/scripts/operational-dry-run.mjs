@@ -103,6 +103,7 @@ export async function runOperationalDraftDryRun({
   apiClient,
   editorialPlanner,
   editorialWriter = null,
+  castResearchClient = null,
   duplicatePolicy,
   now = new Date(),
   sleepImpl = defaultSleep,
@@ -116,6 +117,7 @@ export async function runOperationalDraftDryRun({
         context,
         editorialPlanner,
         editorialWriter,
+        castResearchClient,
         duplicatePolicy,
       });
       const { draft } = evaluation;

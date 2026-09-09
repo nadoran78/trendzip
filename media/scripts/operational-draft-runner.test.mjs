@@ -258,6 +258,70 @@ test("operational runner uses the verified brief writer output", async () => {
   assert.equal(result.writerDiagnostics.attemptCount, 2);
 });
 
+test("operational runner enriches a screen-work draft with grounded cast research", async () => {
+  const apiClient = createApiClient();
+  const result = await prepareOperationalDraft({
+    config,
+    apiClient,
+    editorialPlanner: { async createPlan(input) { return planResult(input); } },
+    castResearchClient: {
+      async research({ candidate }) {
+        assert.equal(candidate.keyword, "메이드 인 코리아");
+        return {
+          status: "FOUND",
+          castMembers: [
+            {
+              name: "현빈",
+              sources: [{ title: "공식 작품 소개", url: "https://example.com/made-in-korea" }],
+            },
+          ],
+          sources: [{ title: "공식 작품 소개", url: "https://example.com/made-in-korea" }],
+        };
+      },
+    },
+    duplicatePolicy: () => ({
+      action: DUPLICATE_POLICY_ACTIONS.ALLOW,
+      reason: DUPLICATE_POLICY_REASONS.NO_DUPLICATE,
+      conflictingContentId: null,
+    }),
+    now: new Date("2026-08-21T03:00:00.000Z"),
+  });
+
+  assert.match(apiClient.calls.reservedDraft.title, /메이드 인 코리아/);
+  assert.match(result.manifest.editorial.summary, /현빈/);
+  assert.match(result.manifest.editorial.narration.overview, /현빈/);
+  assert.equal(result.manifest.editorialBrief.castResearch.castMembers[0].name, "현빈");
+  assert.equal(
+    result.manifest.editorialBrief.castResearch.sources[0].url,
+    "https://example.com/made-in-korea",
+  );
+});
+
+test("operational runner preserves a draft when cast research is unavailable", async () => {
+  const apiClient = createApiClient();
+  const castResearchError = new Error("search unavailable");
+  castResearchError.code = "CAST_RESEARCH_REQUEST_FAILED";
+  const result = await prepareOperationalDraft({
+    config,
+    apiClient,
+    editorialPlanner: { async createPlan(input) { return planResult(input); } },
+    castResearchClient: { async research() { throw castResearchError; } },
+    duplicatePolicy: () => ({
+      action: DUPLICATE_POLICY_ACTIONS.ALLOW,
+      reason: DUPLICATE_POLICY_REASONS.NO_DUPLICATE,
+      conflictingContentId: null,
+    }),
+    now: new Date("2026-08-21T03:00:00.000Z"),
+  });
+
+  assert.equal(result.reservation.id, 77);
+  assert.deepEqual(result.manifest.reviewWarnings.at(-1), {
+    code: "CAST_RESEARCH_UNAVAILABLE",
+    message: "Grounded cast research was unavailable, so the draft will be created without cast enrichment.",
+    reason: "CAST_RESEARCH_REQUEST_FAILED",
+  });
+});
+
 test("operational runner falls back when the Gemini writer remains invalid", async () => {
   const apiClient = createApiClient();
   const writerError = new Error("writer validation failed");

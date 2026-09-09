@@ -115,3 +115,34 @@ test("editorial brief keeps only related keywords mentioned by selected evidence
     },
   ]);
 });
+
+test("editorial brief preserves grounded cast research for review and writer input", () => {
+  const castResearch = {
+    status: "FOUND",
+    castMembers: [
+      {
+        name: "현빈",
+        sources: [{ title: "공식 작품 소개", url: "https://example.com/made-in-korea" }],
+      },
+    ],
+    sources: [{ title: "공식 작품 소개", url: "https://example.com/made-in-korea" }],
+  };
+  const brief = createEditorialBrief({
+    candidate,
+    selection,
+    factCards,
+    generatedAt: "2026-08-26T15:00:00",
+    castResearch,
+    formatEligibilityResolver() {
+      return { eligible: true, resolvedFormat: "WHY_NOW", reason: null };
+    },
+  });
+
+  assert.equal(brief.category, "시리즈");
+  assert.equal(brief.castResearch, castResearch);
+  assert.deepEqual(brief.allowedEntities.at(-1), {
+    name: "현빈",
+    type: "인물",
+    source: "CAST_RESEARCH",
+  });
+});

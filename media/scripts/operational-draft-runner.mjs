@@ -39,6 +39,7 @@ export async function evaluateOperationalDraft({
   context,
   editorialPlanner,
   editorialWriter = null,
+  castResearchClient = null,
   duplicatePolicy,
 }) {
   const { generatedAt, candidates, recentContents } = context;
@@ -56,6 +57,19 @@ export async function evaluateOperationalDraft({
   } = planResult;
   const generationAttemptCount = planResult.generationAttemptCount ?? 1;
   const repairDiagnostics = planResult.repairDiagnostics ?? null;
+  let castResearch = null;
+  let castResearchWarning = null;
+  if (castResearchClient) {
+    try {
+      castResearch = await castResearchClient.research({ candidate: selectedCandidate });
+    } catch (error) {
+      castResearchWarning = {
+        code: "CAST_RESEARCH_UNAVAILABLE",
+        message: "Grounded cast research was unavailable, so the draft will be created without cast enrichment.",
+        ...(typeof error?.code === "string" ? { reason: error.code } : {}),
+      };
+    }
+  }
   let editorialBrief;
   try {
     editorialBrief = createEditorialBrief({
@@ -63,6 +77,7 @@ export async function evaluateOperationalDraft({
       selection,
       factCards,
       generatedAt,
+      castResearch,
     });
   } catch (error) {
     const normalizedError = error instanceof Error ? error : new Error(String(error));
@@ -79,6 +94,7 @@ export async function evaluateOperationalDraft({
   try {
     const plannerRelatedKeywordIds = plannerFallbackPlan?.relatedKeywordIds ?? [];
     const canReusePlannerFallback =
+      castResearch?.status !== "FOUND" &&
       plannerFallbackPlan?.editorialFormat === editorialBrief.editorialFormat &&
       plannerRelatedKeywordIds.length === resolvedSelection.relatedKeywordIds.length &&
       plannerRelatedKeywordIds.every(
@@ -91,6 +107,7 @@ export async function evaluateOperationalDraft({
             candidate: selectedCandidate,
             selection: resolvedSelection,
             factCards,
+            castResearch,
           });
   } catch (error) {
     const normalizedError = error instanceof Error ? error : new Error(String(error));
@@ -109,6 +126,15 @@ export async function evaluateOperationalDraft({
   const reviewWarnings = [
     ...(Array.isArray(sourceReviewWarnings) ? sourceReviewWarnings : []),
     ...editorialBrief.reviewWarnings,
+    ...(castResearchWarning ? [castResearchWarning] : []),
+    ...(castResearch?.status === "NOT_FOUND"
+      ? [
+          {
+            code: "CAST_RESEARCH_NO_RESULT",
+            message: "Grounded cast research did not find a usable cast relationship for this screen-work candidate.",
+          },
+        ]
+      : []),
   ];
   if (editorialWriter) {
     try {
@@ -204,6 +230,7 @@ export async function prepareOperationalDraft({
   apiClient,
   editorialPlanner,
   editorialWriter = null,
+  castResearchClient = null,
   duplicatePolicy,
   now = new Date(),
 }) {
@@ -212,6 +239,7 @@ export async function prepareOperationalDraft({
     context,
     editorialPlanner,
     editorialWriter,
+    castResearchClient,
     duplicatePolicy,
   });
   const { generatedAt, historyFrom, candidates } = context;

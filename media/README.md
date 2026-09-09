@@ -90,7 +90,9 @@ npm run verify:narrated
 
 MEDIA-004는 운영 API에서 10대·20대 키워드와 최근 30일 제작 이력을 읽고 하나의 편집 초안을 만든다. 후보는 설명과 근거 영상이 있고 최신 크롤링 스냅샷이 72시간 이내인 데이터만 사용한다. 보호된 키워드 상세 API는 영상의 `channelId`, 설명과 태그를 근거 선택용으로 제공한다. Gemini 1차 호출은 후보·편집 형식·사건 유형·관계 키워드와 영상 메타데이터의 원문 발췌만 선택한다. 기존 키워드 설명은 선정용 `contextSummary`일 뿐 사실 근거가 아니다.
 
-애플리케이션은 1차 선택을 검증된 fact card와 Editorial Brief로 바꾸고, 선택 근거에서 직접 확인되지 않는 관련 키워드는 제거한다. 2차 Gemini 작성기는 이 Brief만 입력받아 문안을 작성한다. 작성 결과는 길이, 근거 ID, 내부 지표·세대 반응 주장, 근거 없는 수치와 긍정·부정 반응 단정을 검사한다. 계약 위반만 한 번 보정하며 HTTP 오류나 최종 검증 실패 시 기존 결정적 composer 결과를 fallback으로 사용하고 검토 경고를 남긴다.
+애플리케이션은 1차 선택을 검증된 fact card와 Editorial Brief로 바꾸고, 선택 근거에서 직접 확인되지 않는 관련 키워드는 제거한다. 분류가 `작품`·`드라마`·`영화`·`시리즈`인 후보는 별도 Gemini Google Search grounding 호출로 출연진을 최대 3명까지 보조 조사한다. 응답에서 배우 이름이 실제 grounding 출처 구간과 연결될 때만 Brief에 넣고, 출처 제목·URL은 `editorialBrief.castResearch`에 사람 검수용으로 보존한다. 이 출처는 영상 fact card를 대체하지 않으며 화면에는 노출하지 않는다.
+
+2차 Gemini 작성기는 이 Brief만 입력받아 문안을 작성한다. 보조 조사가 성공하면 summary와 overview에 확인된 배우 한 명 이상을 포함하고, 실패·미확인·미적용이면 출연진 없이 기존 초안을 그대로 생성한다. 검색 장애와 미확인은 후보 제외나 예약 실패가 아니라 각각 `CAST_RESEARCH_UNAVAILABLE`, `CAST_RESEARCH_NO_RESULT` 검수 경고로 남긴다. 작성 결과는 길이, 근거 ID, 내부 지표·세대 반응 주장, 근거 없는 수치와 긍정·부정 반응 단정을 검사한다. 계약 위반만 한 번 보정하며 HTTP 오류나 최종 검증 실패 시 기존 결정적 composer 결과를 fallback으로 사용하고 검토 경고를 남긴다.
 
 `media/.env.local`에 다음 값을 설정한다. Cloudflare Access가 API를 보호하는 운영 환경에서는 service token 두 값도 함께 설정한다. 실제 키, 토큰과 운영 API 인증값은 Git에 커밋하지 않는다.
 
@@ -120,13 +122,13 @@ DB 예약 없이 현재 후보, Gemini 선택 결과와 시스템 조립 문안�
 npm run draft:dry-run
 ```
 
-결과는 `out/operational-dry-runs/`에 JSON으로 저장된다. 동일 입력에 대한 후보·`topicKey` 일관성과 시스템 생성 `eventKey`를 비교할 때는 2단계 Gemini 생성을 세 번 순차 실행한다.
+결과는 `out/operational-dry-runs/`에 JSON으로 저장된다. 동일 입력에 대한 후보·`topicKey` 일관성과 시스템 생성 `eventKey`를 비교할 때는 Gemini 선택·작성 호출을 세 번 순차 실행하고, 작품 후보에는 각 반복마다 출연진 보조 조사도 실행한다.
 
 ```bash
 MEDIA_DRY_RUN_COUNT=3 npm run draft:dry-run
 ```
 
-반복 실행 사이에는 기본 3.5초 간격을 두며 `MEDIA_DRY_RUN_INTERVAL_MS`로 조정할 수 있다. 후보와 최근 이력은 한 번만 조회하고 모든 반복에서 동일한 입력을 사용한다. dry-run은 `reserveDraft()`를 호출하지 않는다. 보고서 v5는 반복별 최종 selection·근거·`finalDraft`, 작성 진단, 중복 판정과 콘텐츠 hash만 기록한다. 선택 보정과 작성 fallback·실패 상세는 실제 발생한 반복에만 추가하며 중간 `factCards`, `editorialBrief`, `writerDraft`와 전체 `manifestPreview`는 중복 저장하지 않는다. `topicKey`는 정규화한 키워드 hash로, `eventKey`는 `topicKey`, 최종 편집 형식과 크롤링 실행 ID로 생성하므로 문구 변화에 영향을 받지 않는다. 선택기의 후보 밖 ID·원문 불일치와 작성기의 복구 가능한 계약 위반은 각각 `MEDIA_GEMINI_REPAIR_DELAY_MS` 뒤 한 번만 보정한다. 작성 단계가 실패해도 검증 입력 기반 fallback으로 초안을 계속 만들며 `EDITORIAL_WRITER_FALLBACK` 경고와 실패 진단을 남긴다. 단계 진단은 `SELECTION`, `FACT_ASSEMBLY`, `BRIEF_ASSEMBLY`, `WRITING`, `WRITER_VALIDATION`, `COMPOSITION`, `DUPLICATE_POLICY`를 사용한다. 출처·관련 키워드 제거·형식 fallback·작성 fallback 경고는 사람 검수용이며 예약을 자동 차단하지 않는다.
+반복 실행 사이에는 기본 3.5초 간격을 두며 `MEDIA_DRY_RUN_INTERVAL_MS`로 조정할 수 있다. 후보와 최근 이력은 한 번만 조회하고 모든 반복에서 동일한 입력을 사용한다. dry-run은 `reserveDraft()`를 호출하지 않는다. 보고서 v5는 반복별 최종 selection·근거·`finalDraft`, 작성 진단, 중복 판정과 콘텐츠 hash만 기록한다. 선택 보정과 작성 fallback·실패 상세는 실제 발생한 반복에만 추가하며 중간 `factCards`, `editorialBrief`, `writerDraft`와 전체 `manifestPreview`는 중복 저장하지 않는다. 출연진 보조 조사의 출처는 실제 예약 manifest의 `editorialBrief`에만 보존한다. `topicKey`는 정규화한 키워드 hash로, `eventKey`는 `topicKey`, 최종 편집 형식과 크롤링 실행 ID로 생성하므로 문구 변화에 영향을 받지 않는다. 선택기의 후보 밖 ID·원문 불일치와 작성기의 복구 가능한 계약 위반은 각각 `MEDIA_GEMINI_REPAIR_DELAY_MS` 뒤 한 번만 보정한다. 작성 단계가 실패해도 검증 입력 기반 fallback으로 초안을 계속 만들며 `EDITORIAL_WRITER_FALLBACK` 경고와 실패 진단을 남긴다. 단계 진단은 `SELECTION`, `FACT_ASSEMBLY`, `BRIEF_ASSEMBLY`, `WRITING`, `WRITER_VALIDATION`, `COMPOSITION`, `DUPLICATE_POLICY`를 사용한다. 출처·관련 키워드 제거·형식 fallback·작성 fallback·출연진 조사 경고는 사람 검수용이며 예약을 자동 차단하지 않는다.
 
 `npm run draft:prepare`는 중복 정책이 `ALLOW`인 경우에만 운영 API에 `DRAFT`를 예약한다. 생성된 검토 manifest는 `out/operational-drafts/{contentHash}.json`에 저장된다. `HOLD` 또는 `BLOCK`이면 예약과 파일 생성을 하지 않고 종료 코드 `2`를 반환한다. 이 단계에서는 TTS, 영상 렌더링과 게시를 실행하지 않는다.
 

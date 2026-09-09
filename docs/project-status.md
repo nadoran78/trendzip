@@ -66,6 +66,7 @@
 - 구현·운영 검증됨: Gemini 근거 선택, 결정적 fact card, 시스템 topicKey·eventKey와 출처 검토 경고를 포함하는 기존 manifest·dry-run v3 파이프라인
 - 구현됨: 영상 설명·태그·채널 ID를 제공하는 운영 근거 API, 사건·근거 역할 선택 계약과 Editorial Brief 기반 2단계 생성 구조
 - 구현됨: 편집 형식 최소 근거 판정, Brief 전용 Gemini 작성, 결과 검증·1회 보정과 결정적 composer fallback을 포함하는 manifest·dry-run v4
+- 구현·로컬 검증됨: 작품·드라마·영화·시리즈 후보에 한해 Google Search grounding 출연진 보조 조사를 수행하고, 이름과 연결된 출처 제목·URL을 Brief·manifest에 보존한다. 조사 실패나 미확인은 후보 제외·초안 실패 대신 검수 경고로 처리한다.
 - 구현·운영 검증됨: 근거 없는 관련 키워드 제거, 감정 반응 단정 보정과 정상 결과의 중간 산출물 중복을 제거한 dry-run 보고서 v5
 - 검증됨: 실제 후보 3회 생성에서 키워드·topicKey·eventKey 일관성, writer 첫 호출 성공과 fallback 0건
 - 구현·운영 검증됨: 첫 `DRAFT(id=1)` 예약, PRIMARY 키워드 스냅샷 저장과 manifest hash 대조, 저장 manifest 재생 기반 `EXACT_CONTENT` 차단

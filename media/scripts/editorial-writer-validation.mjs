@@ -9,6 +9,7 @@ export const EDITORIAL_WRITER_VALIDATION_CODES = Object.freeze({
   FORBIDDEN_CLAIM: "EDITORIAL_WRITER_FORBIDDEN_CLAIM",
   UNSUPPORTED_SENTIMENT: "EDITORIAL_WRITER_UNSUPPORTED_SENTIMENT",
   UNSUPPORTED_NUMBER: "EDITORIAL_WRITER_UNSUPPORTED_NUMBER",
+  CAST_MEMBER_REQUIRED: "EDITORIAL_WRITER_CAST_MEMBER_REQUIRED",
   REPAIR_NO_EFFECT: "EDITORIAL_WRITER_REPAIR_NO_EFFECT",
 });
 
@@ -142,6 +143,31 @@ function validateClaims(writerDraft, brief) {
   }
 }
 
+function validateGroundedCastPresence(writerDraft, brief) {
+  if (brief.castResearch?.status !== "FOUND" || !Array.isArray(brief.castResearch.castMembers)) {
+    return;
+  }
+  const castNames = brief.castResearch.castMembers
+    .map((member) => member?.name)
+    .filter((name) => typeof name === "string" && name.trim().length > 0);
+  if (castNames.length === 0) return;
+
+  const requiredFields = [
+    ["summary", writerDraft.summary],
+    ["narration.overview.text", writerDraft.narration.overview.text],
+  ];
+  for (const [field, value] of requiredFields) {
+    const hasCastMember = castNames.some((name) => value.includes(name));
+    if (!hasCastMember) {
+      throw new EditorialWriterValidationError(
+        EDITORIAL_WRITER_VALIDATION_CODES.CAST_MEMBER_REQUIRED,
+        `${field} must mention at least one grounded cast member.`,
+        { field, allowedCastMembers: castNames },
+      );
+    }
+  }
+}
+
 function evidenceClaimsFrom(reasons, factsById) {
   return reasons.flatMap((reason, reasonIndex) =>
     reason.factIds.map((factId) => {
@@ -229,6 +255,7 @@ export function validateEditorialWriterDraft(writerDraft, brief) {
     narration,
   };
   validateClaims(normalizedDraft, brief);
+  validateGroundedCastPresence(normalizedDraft, brief);
 
   return Object.freeze({
     primaryKeywordId: brief.keywordId,
