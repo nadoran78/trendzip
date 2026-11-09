@@ -76,6 +76,12 @@ export function loadMediaOperationsConfig(env = process.env) {
 export function loadOperationalCandidateConfig(env = process.env) {
   return Object.freeze({
     ...loadMediaOperationsConfig(env),
+    candidateDetailConcurrency: parsePositiveInteger(
+      env.MEDIA_CANDIDATE_DETAIL_CONCURRENCY,
+      "MEDIA_CANDIDATE_DETAIL_CONCURRENCY",
+      3,
+      10,
+    ),
     candidateLimitPerGeneration: parsePositiveInteger(
       env.MEDIA_CANDIDATE_LIMIT_PER_GENERATION,
       "MEDIA_CANDIDATE_LIMIT_PER_GENERATION",

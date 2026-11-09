@@ -17,6 +17,7 @@ test("candidate listing uses the same collection limits without requiring Gemini
   const { GEMINI_API_KEY, ...env } = requiredEnv;
   const config = loadOperationalCandidateConfig(env);
   assert.equal(config.candidateLimitPerGeneration, 10);
+  assert.equal(config.candidateDetailConcurrency, 3);
   assert.equal(config.maximumCandidateAgeHours, 72);
   assert.equal(config.historyWindowDays, 30);
   assert.equal(config.geminiApiKey, undefined);
@@ -57,6 +58,15 @@ test("operational draft config rejects an excessive candidate limit", () => {
       }),
     /must be an integer between 1 and 20/,
   );
+});
+
+test("candidate concurrency is configurable within a small bound", () => {
+  assert.equal(loadOperationalCandidateConfig({
+    ...requiredEnv, MEDIA_CANDIDATE_DETAIL_CONCURRENCY: "1",
+  }).candidateDetailConcurrency, 1);
+  assert.throws(() => loadOperationalCandidateConfig({
+    ...requiredEnv, MEDIA_CANDIDATE_DETAIL_CONCURRENCY: "11",
+  }), /MEDIA_CANDIDATE_DETAIL_CONCURRENCY/);
 });
 
 test("operational draft config accepts repeated dry runs without a wait", () => {

@@ -29,6 +29,7 @@ export async function collectOperationalCandidates({
   limitPerGeneration,
   now,
   maximumAgeHours,
+  detailConcurrency = 3,
 }) {
   if (!Number.isInteger(limitPerGeneration) || limitPerGeneration < 1) {
     throw new Error("limitPerGeneration must be a positive integer.");
@@ -39,6 +40,9 @@ export async function collectOperationalCandidates({
   if (!Number.isInteger(maximumAgeHours) || maximumAgeHours < 1) {
     throw new Error("maximumAgeHours must be a positive integer.");
   }
+  if (!Number.isInteger(detailConcurrency) || detailConcurrency < 1 || detailConcurrency > 10) {
+    throw new Error("detailConcurrency must be an integer between 1 and 10.");
+  }
 
   const keywordLists = await Promise.all(
     OPERATIONAL_GENERATIONS.map((generation) => apiClient.getKeywordList(generation)),
@@ -47,7 +51,22 @@ export async function collectOperationalCandidates({
     keywords.slice(0, limitPerGeneration),
   );
   const keywordIds = [...new Set(selectedSummaries.map((keyword) => keyword.id))];
-  const details = await Promise.all(keywordIds.map((keywordId) => apiClient.getKeywordDetail(keywordId)));
+  const details = new Array(keywordIds.length);
+  let nextIndex = 0;
+  let failed = false;
+  let failure;
+  await Promise.all(Array.from({ length: Math.min(detailConcurrency, keywordIds.length) }, async () => {
+    while (!failed && nextIndex < keywordIds.length) {
+      const index = nextIndex++;
+      try {
+        details[index] = await apiClient.getKeywordDetail(keywordIds[index]);
+      } catch (error) {
+        if (!failed) failure = error;
+        failed = true;
+      }
+    }
+  }));
+  if (failed) throw failure;
 
   return details
     .filter((detail) => isEligibleCandidate(detail, now, maximumAgeHours))

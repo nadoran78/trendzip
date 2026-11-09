@@ -104,6 +104,8 @@ MEDIA_GEMINI_REPAIR_DELAY_MS=3500
 MEDIA_DRY_RUN_COUNT=1
 MEDIA_DRY_RUN_INTERVAL_MS=3500
 MEDIA_CANDIDATE_LIMIT_PER_GENERATION=10
+MEDIA_CANDIDATE_DETAIL_CONCURRENCY=3
+MEDIA_REQUEST_TIMEOUT_MS=15000
 ```
 
 운영 API와 Gemini를 호출하지 않고 전체 코드 계약을 확인하려면 다음 명령을 사용한다.
@@ -125,6 +127,17 @@ Gemini 호출이나 DRAFT 예약 없이 현재 제작 후보와 제외 사유를
 ```
 
 JSON의 `candidates`에 키워드 ID·이름·세대·순위·topicKey·`eligible`·`reason`·`conflictingContentId`가 표시된다. 이 명령은 운영 API 읽기만 실행하며 Gemini 키가 필요 없다. 설명·근거 영상·72시간 현재성을 통과한 후보만 표시하고, 범위는 세대별 상위 10개다. `MEDIA_CANDIDATE_LIMIT_PER_GENERATION`으로 최대 20개까지 늘릴 수 있다. 목록 조회와 생성 사이에 후보·이력이 바뀔 수 있으므로 생성 시 다시 검증한다.
+
+키워드 상세는 기본 3개씩 제한 병렬 조회하며 `MEDIA_CANDIDATE_DETAIL_CONCURRENCY`로 1~10개 사이에서 조정한다. 운영 API `GET`은 타임아웃·연결 실패와 HTTP `408`, `500`, `502`, `503`, `504`에 한해 1초 뒤 한 번 재시도한다. 각 시도의 제한 시간은 `MEDIA_REQUEST_TIMEOUT_MS`(기본 15초, 최대 120초)이며 응답 본문 읽기에도 적용된다. 마지막 실패에는 메서드·경로·키워드 ID·시도 횟수를 남긴다. 상세·목록·제작 이력 조회가 최종 실패하면 생성 전에 종료 코드 1로 멈추고, 실패한 조회를 후보 없음이나 빈 이력으로 취급하지 않는다. DRAFT 예약·등록·검수의 `POST`는 자동 재시도하지 않는다.
+
+느린 운영 API에서 계속 타임아웃이 나면 먼저 생성 없는 조회 명령으로 확인하고, 필요하면 동시 요청을 줄이거나 제한 시간을 늘린다. 아래 설정은 해당 실행에만 적용된다.
+
+```bash
+MEDIA_CANDIDATE_DETAIL_CONCURRENCY=1 MEDIA_REQUEST_TIMEOUT_MS=60000 \
+  ./scripts/ops/list-shortform-candidates.sh
+```
+
+루트 생성 명령에도 같은 환경변수를 사용할 수 있다. `MEDIA_REQUEST_TIMEOUT_MS`는 기존처럼 Gemini 선정·작성 요청 제한 시간에도 적용된다.
 
 DB 예약 없이 현재 후보, Gemini 선택 결과와 시스템 조립 문안을 확인하려면 dry-run을 사용한다.
 

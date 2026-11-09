@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import { collectOperationalCandidates } from "./candidate-collector.mjs";
 
@@ -106,4 +107,52 @@ test("candidate collector excludes snapshots older than 72 hours", async () => {
   });
 
   assert.deepEqual(candidates, []);
+});
+
+test("candidate collector caps concurrent details and retains deterministic order", async () => {
+  let active = 0;
+  let peak = 0;
+  const candidates = await collectOperationalCandidates({
+    apiClient: {
+      async getKeywordList(generation) {
+        return { generation, keywords: generation === "TEEN"
+          ? Array.from({ length: 10 }, (_, index) => ({ id: index + 1 })) : [] };
+      },
+      async getKeywordDetail(keywordId) {
+        active += 1;
+        peak = Math.max(peak, active);
+        await setImmediate();
+        active -= 1;
+        return detail({ keywordId, keyword: `키워드 ${keywordId}`, generation: "TEEN", rank: keywordId });
+      },
+    },
+    limitPerGeneration: 10, maximumAgeHours: 72,
+    now: new Date("2026-08-21T03:00:00Z"),
+  });
+  assert.equal(peak, 3);
+  assert.deepEqual(candidates.map(({ keywordId }) => keywordId), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+});
+
+test("candidate collector stops scheduling details on failure and never treats failure as no candidates", async () => {
+  const requested = [];
+  const failure = new Error("GET keyword 1 timed out");
+  await assert.rejects(() => collectOperationalCandidates({
+    apiClient: {
+      async getKeywordList(generation) {
+        return { generation, keywords: generation === "TEEN" ? [{ id: 1 }, { id: 2 }, { id: 3 }] : [] };
+      },
+      async getKeywordDetail(id) { requested.push(id); throw failure; },
+    },
+    detailConcurrency: 1, limitPerGeneration: 10, maximumAgeHours: 72, now: new Date(),
+  }), (error) => error === failure);
+  assert.deepEqual(requested, [1]);
+});
+
+test("candidate collector validates the detail concurrency setting", async () => {
+  for (const detailConcurrency of [0, 11, 1.5]) {
+    await assert.rejects(() => collectOperationalCandidates({
+      apiClient: {}, detailConcurrency, limitPerGeneration: 10,
+      maximumAgeHours: 72, now: new Date(),
+    }), /detailConcurrency/);
+  }
 });

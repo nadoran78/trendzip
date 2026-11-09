@@ -21,6 +21,7 @@ export async function loadOperationalDraftContext({
       limitPerGeneration: config.candidateLimitPerGeneration,
       now,
       maximumAgeHours: config.maximumCandidateAgeHours,
+      detailConcurrency: config.candidateDetailConcurrency,
     }),
     apiClient.getRecentShortformContents(historyFrom),
   ]);
