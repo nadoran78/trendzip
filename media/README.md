@@ -103,6 +103,7 @@ GEMINI_API_KEY=
 MEDIA_GEMINI_REPAIR_DELAY_MS=3500
 MEDIA_DRY_RUN_COUNT=1
 MEDIA_DRY_RUN_INTERVAL_MS=3500
+MEDIA_CANDIDATE_LIMIT_PER_GENERATION=10
 ```
 
 운영 API와 Gemini를 호출하지 않고 전체 코드 계약을 확인하려면 다음 명령을 사용한다.
@@ -114,10 +115,24 @@ npm run typecheck
 
 중복 정책은 동일 콘텐츠 `BLOCK`, 활성 동일 사건 `BLOCK`, 최근 동일 주제 `HOLD`, 그 외 `ALLOW` 순서로 판정한다. `REJECTED`, `RETIRED` 이력은 동일 콘텐츠 hash가 아닌 사건·주제 판정에서는 제외한다.
 
+MEDIA-009는 후보 선정 전에 최근 30일 조회 이력의 활성 콘텐츠와 canonical `topicKey`가 같은 후보를 제외한다. 활성 상태는 `DRAFT`, `RENDERED`, `REVIEW_REQUIRED`, `APPROVED`, `UPLOADED_PRIVATE`, `SCHEDULED`, `PUBLISHED`, `HOLD`, `NEEDS_REVISION`이다. 세대가 다르거나 키워드 공백·대소문자가 달라도 같은 topicKey면 제외한다. 새 크롤링·다른 편집 형식도 이 검사를 우회하지 않는다. 최종 초안의 hash·사건·주제 중복 검사도 유지한다.
+
+Gemini 호출이나 DRAFT 예약 없이 현재 제작 후보와 제외 사유를 확인할 수 있다. 저장소 루트에서는 다음을 실행한다.
+
+```bash
+./scripts/ops/list-shortform-candidates.sh
+# media/ 디렉터리에서는 npm run draft:candidates
+```
+
+JSON의 `candidates`에 키워드 ID·이름·세대·순위·topicKey·`eligible`·`reason`·`conflictingContentId`가 표시된다. 이 명령은 운영 API 읽기만 실행하며 Gemini 키가 필요 없다. 설명·근거 영상·72시간 현재성을 통과한 후보만 표시하고, 범위는 세대별 상위 10개다. `MEDIA_CANDIDATE_LIMIT_PER_GENERATION`으로 최대 20개까지 늘릴 수 있다. 목록 조회와 생성 사이에 후보·이력이 바뀔 수 있으므로 생성 시 다시 검증한다.
+
 DB 예약 없이 현재 후보, Gemini 선택 결과와 시스템 조립 문안을 확인하려면 dry-run을 사용한다.
 
 ```bash
 npm run draft:dry-run
+
+# 목록에 나온 특정 후보만 평가 (DRAFT 예약 없음)
+npm run draft:dry-run -- --keyword-id 101
 ```
 
 결과는 `out/operational-dry-runs/`에 JSON으로 저장된다. 동일 입력에 대한 후보·`topicKey` 일관성과 시스템 생성 `eventKey`를 비교할 때는 2단계 Gemini 생성을 세 번 순차 실행한다.
@@ -130,6 +145,10 @@ MEDIA_DRY_RUN_COUNT=3 npm run draft:dry-run
 
 `npm run draft:prepare`는 중복 정책이 `ALLOW`인 경우에만 운영 API에 `DRAFT`를 예약한다. 생성된 검토 manifest는 `out/operational-drafts/{contentHash}.json`에 저장된다. `HOLD` 또는 `BLOCK`이면 예약과 파일 생성을 하지 않고 종료 코드 `2`를 반환한다. 이 단계에서는 TTS, 영상 렌더링과 게시를 실행하지 않는다.
 
+자동 선정은 사전 검사를 통과한 후보만 Gemini에 전달한다. 후보가 전부 제외되거나 현재성·근거 조건을 통과한 후보가 없으면 `NO_ELIGIBLE_CANDIDATE`로 보류한다. `--keyword-id`는 같은 후보 범위 안에서만 선택하며, 범위 밖 ID는 `KEYWORD_NOT_AVAILABLE`, 최근 주제 ID는 `RECENT_TOPIC`으로 종료한다. 다른 후보로 임의 대체하거나 중복 정책을 우회하지 않는다. 이 경우 Gemini·TTS·렌더·예약 호출은 0회이고 종료 코드는 `2`다. dry-run도 같은 검사를 적용하고 반복 실행 없이 `iterations: []`·시도 횟수 0인 진단 보고서를 저장한다. 인자 형식 오류는 종료 코드 `1`이다.
+
+개별 준비 명령도 `npm run draft:prepare -- --keyword-id 101`로 지정할 수 있으며, 기존 출력 디렉터리 인자와 함께 쓸 수 있다. `draft:dry-run`에도 동일하게 적용된다. 생성 대상이 없으면 새 후보가 수집되거나 이력이 정책상 제외 대상에서 벗어날 때까지 보류한다. 재실행마다 실패 후보를 별도로 누적하지 않고 현재 이력으로 제외 대상을 계산한다.
+
 ## 운영 TTS·렌더·사람 검수
 
 MEDIA-005는 예약된 manifest v4 하나를 불변 입력으로 사용한다. TTS는 Gemini 비용이 발생하므로 명시적으로 실행하고, 기본 출력 디렉터리는 콘텐츠 ID와 실행 시각으로 격리한다. 운영 렌더는 처음부터 워터마크 없는 `PUBLIC_CANDIDATE` 공개 후보 영상 하나를 만든다. 공개 후보는 음성·자막·장면 전환을 함께 `1.3x`로 렌더하고, 샘플과 일반 narrated 렌더는 `1.0x`를 유지한다. 사람 검수 상태는 MP4 화면이 아니라 render manifest와 운영 API의 등록·결정 이력으로만 관리한다.
@@ -140,11 +159,16 @@ MEDIA-005는 예약된 manifest v4 하나를 불변 입력으로 사용한다. T
 # 새 후보를 선정해 DRAFT 예약부터 시작
 ./scripts/ops/generate-shortform.sh
 
+# 후보 목록에서 eligible=true인 ID를 선택
+./scripts/ops/generate-shortform.sh --keyword-id 101
+
 # 이미 예약된 DRAFT manifest를 사용
 ./scripts/ops/generate-shortform.sh media/out/operational-drafts/<content-hash>.json
 ```
 
 생성 스크립트는 `draft:prepare -> tts:operational -> render:operational`만 실행한다. 운영 API 등록과 사람 승인은 실행하지 않으며, 성공한 마지막 실행 경로를 Git에서 제외된 `media/out/operational-renders/.latest-run`에 기록한다. `draft:prepare`가 `HOLD` 또는 `BLOCK`이면 비용이 발생하는 TTS 전에 종료한다.
+
+`--keyword-id=101` 문법도 지원한다. manifest 경로와 `--keyword-id`는 함께 사용할 수 없다. 이미 예약된 manifest 경로는 기존 콘텐츠를 이어서 렌더링하는 경로이며 새 주제 선정·제외 검사를 다시 실행하지 않는다.
 
 출력된 `video.mp4` 전체와 대표 장면을 확인한 뒤 아래 명령으로 등록과 검수 결정을 연속해서 기록한다. 실행 경로를 생략하면 `.latest-run`의 최근 공개 후보 실행을 사용한다.
 

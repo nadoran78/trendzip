@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   loadMediaOperationsConfig,
+  loadOperationalCandidateConfig,
   loadOperationalDraftConfig,
 } from "./operations-config.mjs";
 
@@ -11,6 +12,15 @@ const requiredEnv = {
   MEDIA_OPERATIONS_API_KEY: "operations-key",
   GEMINI_API_KEY: "gemini-key",
 };
+
+test("candidate listing uses the same collection limits without requiring Gemini credentials", () => {
+  const { GEMINI_API_KEY, ...env } = requiredEnv;
+  const config = loadOperationalCandidateConfig(env);
+  assert.equal(config.candidateLimitPerGeneration, 10);
+  assert.equal(config.maximumCandidateAgeHours, 72);
+  assert.equal(config.historyWindowDays, 30);
+  assert.equal(config.geminiApiKey, undefined);
+});
 
 test("operational draft config applies safe defaults and normalizes the API URL", () => {
   const config = loadOperationalDraftConfig(requiredEnv);

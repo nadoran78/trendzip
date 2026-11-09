@@ -23,6 +23,64 @@
 
 ## ACTIVE
 
+### MEDIA-009 숏폼 후보 재선정과 명시 선택
+
+- 상태: REVIEW
+- 브랜치: codex/media-009-shortform-candidate-selection
+- 등록일: 2026-11-09
+- 시작일: 2026-11-09
+- 마지막 갱신: 2026-11-09
+- 다음 행동: 후보 사전 제외·명시 선택 경로를 리뷰한 뒤 develop 병합 여부를 결정한다. 실제 생성은 후보 목록을 확인하고 운영자가 실행한다.
+
+#### 목적
+
+- 같은 최근 주제를 계속 선정해 `RECENT_TOPIC`으로 보류되는 운영 생성 명령을 개선한다.
+
+#### 범위
+
+- 최근 30일 활성 제작 이력과 canonical topicKey를 비교해 Gemini 호출 전에 후보를 제외한다.
+- 후보 목록·제외 사유 조회와 `--keyword-id` 지정 생성, dry-run 동일 정책 적용을 지원한다.
+- 후보가 없으면 외부 생성 호출·DRAFT 예약 없이 종료 코드 2로 보류하고 기존 manifest 경로를 보존한다.
+
+#### 제외 범위
+
+- 30일 정책 우회, 자동 게시·승인, 운영 DB 변경, 실제 Gemini·TTS·DRAFT 예약 실행
+- MEDIA-008 미병합 변경 통합
+
+#### 진행 상황
+
+- clean 상태를 확인하고 develop에서 새 작업 브랜치를 생성했다.
+- canonical topicKey와 기존 활성 상태 목록을 재사용해 최근 주제를 선정 전에 제외하고, 자동 생성·dry-run·후보 조회에 공통 적용했다.
+- 루트 후보 조회 명령과 `--keyword-id` 두 인자 형식을 지원하며, 후보 소진·범위 밖 ID·최근 주제 지정 시 생성·예약 없이 종료 코드 2와 사유를 출력한다.
+- 원본 후보 목록은 별도로 보존해 수동 선택 시에도 TEEN·TWENTY 관측과 기존 manifest 렌더 계약을 유지했다.
+- 가짜 API를 주입한 CLI 프로세스 테스트와 쉘 회귀 테스트로 외부 생성·예약 호출 경계를 검증했다.
+
+#### 완료 조건
+
+- 최근 주제는 선정기 입력에서 빠지고 남은 후보 중에서만 자동·명시 선택한다.
+- 후보 소진·잘못된 ID는 생성 호출 전에 진단하며, 기존 manifest 생성 경로와 최종 중복 검사를 유지한다.
+- 후보 판정·runner·CLI·쉘 회귀 검증과 타입 검사·빠른 통합 검증을 통과한다.
+
+#### 관련 코드
+
+- `media/scripts/operational-draft-runner.mjs`
+- `media/scripts/duplicate-policy.mjs`
+- `scripts/ops/generate-shortform.sh`
+
+#### 검증
+
+- 상태: PASS
+- `./dev/verify --quick` 통과: backend ktlint, frontend lint·타입, 앱인토스 lint·타입·25건 테스트, media 타입·153건 테스트, Worker 타입·11건 테스트
+- `./dev/check-context`, 두 운영 쉘의 `bash -n`·도움말 확인, diff whitespace 검사와 `./dev/check-secrets --staged` 통과
+- 수동 선택을 두 번째 후보 ID로 지정하는 runner 회귀 테스트도 별도 재실행해 10건 통과
+- 실제 Gemini·TTS·운영 DRAFT 예약·렌더링과 DB 전체 검증은 실행하지 않았다. 변경 범위는 미디어 선정·운영 CLI이며 테스트에서는 외부 요청을 가짜 API로 대체했다.
+
+#### 인계 메모
+
+- 외부 생성 비용과 중복 정책 경계가 있는 작업이므로 사용자 실습 없이 테스트까지 완성한다.
+- develop 기준 작업이며 MEDIA-008은 기존 브랜치에서 별도 검토한다.
+- 후보 범위는 기존 세대별 상위 10개(설정으로 최대 20개)와 72시간 현재성·근거 조건을 유지한다. 후보가 없으면 보류하고, 정책 예외·강제 생성은 지원하지 않는다.
+
 ### APPINTOSS-004 앱인토스 심사 제출 요건 확정
 
 - 상태: IN_PROGRESS

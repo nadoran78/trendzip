@@ -1,4 +1,5 @@
 import { collectOperationalCandidates } from "./candidate-collector.mjs";
+import { candidateSelectionDecision, selectOperationalCandidates } from "./candidate-selection.mjs";
 import { DUPLICATE_POLICY_ACTIONS } from "./duplicate-policy.mjs";
 import { createEditorialBrief } from "./editorial-brief.mjs";
 import { composeEditorialDraft } from "./editorial-draft-composer.mjs";
@@ -23,9 +24,6 @@ export async function loadOperationalDraftContext({
     }),
     apiClient.getRecentShortformContents(historyFrom),
   ]);
-  if (candidates.length === 0) {
-    throw new Error("No fresh operational keyword candidate with evidence is available.");
-  }
 
   return {
     generatedAt,
@@ -148,7 +146,7 @@ export async function evaluateOperationalDraft({
   let draft;
   try {
     draft = createOperationalDraft({
-      candidates,
+      candidates: context.sourceCandidates ?? candidates,
       selectedCandidate,
       selection: resolvedSelection,
       factCards,
@@ -206,15 +204,33 @@ export async function prepareOperationalDraft({
   editorialWriter = null,
   duplicatePolicy,
   now = new Date(),
+  keywordId = null,
 }) {
-  const context = await loadOperationalDraftContext({ config, apiClient, now });
+  const context = selectOperationalCandidates(
+    await loadOperationalDraftContext({ config, apiClient, now }),
+    keywordId,
+  );
+  if (context.candidates.length === 0) {
+    return {
+      generatedAt: context.generatedAt,
+      historyFrom: context.historyFrom,
+      candidateCount: context.candidateSelection.candidateCount,
+      candidateSelection: context.candidateSelection,
+      generationAttemptCount: 0,
+      repairDiagnostics: null,
+      writerDiagnostics: null,
+      duplicateDecision: candidateSelectionDecision(context),
+      reservation: null,
+      manifest: null,
+    };
+  }
   const evaluation = await evaluateOperationalDraft({
     context,
     editorialPlanner,
     editorialWriter,
     duplicatePolicy,
   });
-  const { generatedAt, historyFrom, candidates } = context;
+  const { generatedAt, historyFrom, candidateSelection } = context;
   const {
     draft,
     reviewWarnings,
@@ -228,7 +244,8 @@ export async function prepareOperationalDraft({
     return {
       generatedAt,
       historyFrom,
-      candidateCount: candidates.length,
+      candidateCount: candidateSelection.candidateCount,
+      candidateSelection,
       generationAttemptCount,
       repairDiagnostics,
       writerDiagnostics,
@@ -242,7 +259,8 @@ export async function prepareOperationalDraft({
   return {
     generatedAt,
     historyFrom,
-    candidateCount: candidates.length,
+    candidateCount: candidateSelection.candidateCount,
+    candidateSelection,
     generationAttemptCount,
     repairDiagnostics,
     writerDiagnostics,

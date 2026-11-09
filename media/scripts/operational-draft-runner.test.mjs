@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DUPLICATE_POLICY_ACTIONS, DUPLICATE_POLICY_REASONS } from "./duplicate-policy.mjs";
+import { DUPLICATE_POLICY_ACTIONS, DUPLICATE_POLICY_REASONS, evaluateDuplicatePolicy } from "./duplicate-policy.mjs";
+import { createCanonicalTopicKey } from "./editorial-draft-composer.mjs";
 import { prepareOperationalDraft } from "./operational-draft-runner.mjs";
 
 const detail = {
@@ -132,6 +133,78 @@ function createApiClient() {
     },
   };
 }
+
+test("runner excludes a recent topic before planning and reserves a different available topic", async () => {
+  const apiClient = createApiClient();
+  const old = { ...detail, keywordId: 201, keyword: "기존 작품" };
+  apiClient.getKeywordList = async (generation) => ({
+    generation, keywords: generation === "TEEN" ? [{ id: 201 }, { id: 101 }] : [],
+  });
+  apiClient.getKeywordDetail = async (id) => id === 201 ? old : detail;
+  apiClient.getRecentShortformContents = async () => [{
+    id: 10, status: "PUBLISHED", topicKey: createCanonicalTopicKey(old.keyword),
+  }];
+  const result = await prepareOperationalDraft({
+    config, apiClient, now: new Date("2026-08-21T03:00:00Z"),
+    editorialPlanner: { async createPlan(input) {
+      assert.deepEqual(input.candidates.map(({ keywordId }) => keywordId), [101]);
+      return planResult(input, { plan: { ...plan, topicKey: createCanonicalTopicKey(detail.keyword) } });
+    } },
+    duplicatePolicy: evaluateDuplicatePolicy,
+  });
+  assert.equal(result.manifest.source.keywordId, 101);
+  assert.equal(apiClient.calls.reservedDraft.primaryKeywordId, 101);
+  assert.equal(result.candidateSelection.candidates.find(({ keywordId }) => keywordId === 201).conflictingContentId, 10);
+});
+
+test("runner skips all generation and reservation when candidates are recent, absent or unknown", async () => {
+  for (const mode of ["recent", "empty", "unknown", "manual-recent"]) {
+    const apiClient = createApiClient();
+    if (mode === "empty") apiClient.getKeywordList = async (generation) => ({ generation, keywords: [] });
+    if (mode.includes("recent")) apiClient.getRecentShortformContents = async () => [{
+      id: 10, status: "DRAFT", topicKey: createCanonicalTopicKey(detail.keyword),
+    }];
+    const unexpected = () => assert.fail("No generation or final draft evaluation is expected");
+    const result = await prepareOperationalDraft({
+      config, apiClient, now: new Date("2026-08-21T03:00:00Z"),
+      keywordId: mode === "unknown" ? 999 : mode === "manual-recent" ? 101 : null,
+      editorialPlanner: { createPlan: unexpected },
+      editorialWriter: { createDraft: unexpected },
+      duplicatePolicy: unexpected,
+    });
+    assert.equal(result.generationAttemptCount, 0);
+    assert.equal(result.manifest, null);
+    assert.equal(apiClient.calls.reservedDraft, null);
+    assert.equal(result.duplicateDecision.reason,
+      mode === "unknown" ? "KEYWORD_NOT_AVAILABLE"
+        : mode === "manual-recent" ? "RECENT_TOPIC" : "NO_ELIGIBLE_CANDIDATE");
+    if (mode === "manual-recent") assert.equal(result.duplicateDecision.conflictingContentId, 10);
+  }
+});
+
+test("manual selection preserves both generation observations in the reserved manifest", async () => {
+  const apiClient = createApiClient();
+  apiClient.getKeywordList = async (generation) => ({
+    generation, keywords: [{ id: generation === "TEEN" ? 101 : 202 }],
+  });
+  apiClient.getKeywordDetail = async (id) => ({
+    ...detail, keywordId: id, generation: id === 101 ? "TEEN" : "TWENTY",
+  });
+  const result = await prepareOperationalDraft({
+    config, apiClient, keywordId: 202, now: new Date("2026-08-21T03:00:00Z"),
+    editorialPlanner: { async createPlan(input) {
+      assert.deepEqual(input.candidates.map(({ keywordId }) => keywordId), [202]);
+      return planResult(input, {
+        plan: { ...plan, primaryKeywordId: 202 },
+        selection: { ...selection, primaryKeywordId: 202 },
+      });
+    } },
+    duplicatePolicy: evaluateDuplicatePolicy,
+  });
+  assert.equal(result.manifest.source.sourceGeneration, "BOTH");
+  assert.equal(result.manifest.source.keywordId, 202);
+  assert.deepEqual(result.manifest.source.generationObservations.map(({ keywordId }) => keywordId), [101, 202]);
+});
 
 test("operational runner reserves an allowed draft and returns a review manifest", async () => {
   const apiClient = createApiClient();

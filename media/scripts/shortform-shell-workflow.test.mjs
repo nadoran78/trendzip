@@ -10,6 +10,7 @@ const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptsDir, "../..");
 const generateScript = resolve(repoRoot, "scripts/ops/generate-shortform.sh");
 const reviewScript = resolve(repoRoot, "scripts/ops/review-shortform.sh");
+const listScript = resolve(repoRoot, "scripts/ops/list-shortform-candidates.sh");
 
 function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
@@ -206,6 +207,49 @@ test("generation shell stops before TTS when draft preparation is held", () => {
   } finally {
     harness.cleanup();
   }
+});
+
+test("generation shell forwards both keyword ID syntaxes to preparation", () => {
+  for (const args of [["--keyword-id", "101"], ["--keyword-id=101"]]) {
+    const harness = createHarness();
+    try {
+      const result = spawnSync("/bin/bash", [generateScript, ...args], {
+        env: harness.env, encoding: "utf8",
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(readCalls(harness.callLog)[0], {
+        script: "draft:prepare", forwarded: ["--keyword-id", "101"],
+      });
+    } finally { harness.cleanup(); }
+  }
+});
+
+test("generation shell rejects invalid options before any npm invocation", () => {
+  const harness = createHarness();
+  try {
+    for (const args of [
+      ["--keyword-id"], ["--keyword-id=0"], ["--keyword-id", "--force"],
+      ["--keyword-id=1", "--keyword-id=2"], [harness.draftPath, "--keyword-id", "1"],
+      ["--force"],
+    ]) {
+      const result = spawnSync("/bin/bash", [generateScript, ...args], {
+        env: harness.env, encoding: "utf8",
+      });
+      assert.equal(result.status, 1, result.stderr);
+    }
+    assert.deepEqual(readCalls(harness.callLog), []);
+  } finally { harness.cleanup(); }
+});
+
+test("candidate listing shell only runs the read-only candidate command", () => {
+  const harness = createHarness();
+  try {
+    const result = spawnSync("/bin/bash", [listScript], {
+      env: harness.env, encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readCalls(harness.callLog), [{ script: "draft:candidates", forwarded: [] }]);
+  } finally { harness.cleanup(); }
 });
 
 test("generation shell stops before rendering when TTS fails", () => {
