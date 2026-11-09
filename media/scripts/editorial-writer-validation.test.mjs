@@ -106,3 +106,31 @@ test("writer validation allows neutral attention but rejects unsupported sentime
     (error) => error.code === EDITORIAL_WRITER_VALIDATION_CODES.UNSUPPORTED_SENTIMENT,
   );
 });
+
+test("writer validation requires a researched cast member in the summary and overview", () => {
+  const castBrief = {
+    ...editorialBrief,
+    castResearch: {
+      status: "FOUND",
+      castMembers: [{ name: "현빈", sources: [{ title: "공식", url: "https://example.com" }] }],
+      sources: [{ title: "공식", url: "https://example.com" }],
+    },
+  };
+
+  assert.throws(
+    () => validateEditorialWriterDraft(writerDraft(), castBrief),
+    (error) => error.code === EDITORIAL_WRITER_VALIDATION_CODES.CAST_MEMBER_REQUIRED,
+  );
+  assert.doesNotThrow(() =>
+    validateEditorialWriterDraft(
+      writerDraft({
+        summary: "현빈이 출연하는 작품의 메인 예고편 공개 맥락을 짚습니다.",
+        narration: {
+          ...writerDraft().narration,
+          overview: { text: "현빈이 출연하는 작품을 메인 예고편에서 소개했습니다.", factIds: ["fact-1"] },
+        },
+      }),
+      castBrief,
+    ),
+  );
+});

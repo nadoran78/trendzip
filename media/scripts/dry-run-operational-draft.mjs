@@ -6,6 +6,7 @@ import { parseDraftCliOptions } from "./draft-cli-options.mjs";
 import { writeOperationalDryRunReport } from "./draft-manifest-writer.mjs";
 import { createGeminiEditorialPlanner } from "./gemini-editorial-planner.mjs";
 import { createGeminiEditorialWriter } from "./gemini-editorial-writer.mjs";
+import { createGeminiCastResearch } from "./gemini-cast-research.mjs";
 import { runOperationalDraftDryRun } from "./operational-dry-run.mjs";
 import { loadOperationalDraftConfig } from "./operations-config.mjs";
 import { createTrendzipApiClient } from "./trendzip-api.mjs";
@@ -35,12 +36,19 @@ const editorialWriter = createGeminiEditorialWriter({
   timeoutMs: config.requestTimeoutMs,
   repairDelayMs: config.geminiRepairDelayMs,
 });
+const castResearchClient = createGeminiCastResearch({
+  apiKey: config.geminiApiKey,
+  baseUrl: config.geminiBaseUrl,
+  model: config.geminiModel,
+  timeoutMs: config.requestTimeoutMs,
+});
 
 const report = await runOperationalDraftDryRun({
   config,
   apiClient,
   editorialPlanner,
   editorialWriter,
+  castResearchClient,
   duplicatePolicy: evaluateDuplicatePolicy,
   keywordId: options.keywordId,
 });

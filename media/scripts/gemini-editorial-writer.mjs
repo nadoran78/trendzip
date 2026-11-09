@@ -62,6 +62,7 @@ export const EDITORIAL_WRITER_SCHEMA = Object.freeze({
 });
 
 export function buildEditorialWriterPrompt(editorialBrief) {
+  const hasCastResearch = editorialBrief?.castResearch?.status === "FOUND";
   return [
     "너는 Trendzip의 검증 근거 전용 한국어 숏폼 작가다.",
     "아래 Editorial Brief만 사용해 30~40대가 낯선 키워드를 이해할 수 있는 초안을 작성한다.",
@@ -69,6 +70,13 @@ export function buildEditorialWriterPrompt(editorialBrief) {
     "facts의 sourceExcerpt가 직접 뒷받침하는 범위보다 주장을 확대하지 않는다.",
     "각 reason과 narration 구간에는 실제 사용한 facts의 factId를 반드시 연결한다.",
     "관련 키워드와 고유명사는 allowedEntities 또는 facts에 등장하는 표현만 사용한다.",
+    ...(hasCastResearch
+      ? [
+          "castResearch는 출연진 보조 조사 결과다.",
+          "summary와 narration.overview에는 castResearch.castMembers 중 적어도 한 명을 자연스럽게 포함한다.",
+          "출연진은 castResearch에 있는 이름만 쓰고, 영상 fact 또는 출처 링크가 출연 관계를 확인했다고 표현하지 않는다.",
+        ]
+      : ["castResearch에 확인된 출연진이 없으면 출연진을 추측하거나 추가하지 않는다."]),
     "내부 rank, trendScore, rankDelta, 검색 순위, 검색량, 조회수는 언급하지 않는다.",
     "세대 값은 수집 구간일 뿐 세대 전체의 인기나 반응을 단정하는 근거가 아니다.",
     "30~40대는 설명 대상이지 트렌드 관측 대상이 아니다.",

@@ -39,7 +39,7 @@ export type KeywordShortformProps = {
   category: string;
   hook: string;
   summary: string;
-  reasons: [string, string];
+  reasons: [string, string] | [string, string, string];
   narration: Narration;
   evidence: Evidence[];
   ctaUrl: string;

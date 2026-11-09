@@ -68,6 +68,25 @@ test("operational manifest maps draft copy and evidence to Remotion props", () =
   assert.equal(props.recordedAt, "2026-08-27");
 });
 
+test("operational manifest accepts three writer reasons for the reasons scene", () => {
+  const input = manifest();
+  input.editorial.reasons = ["첫 번째 이유입니다.", "두 번째 이유입니다.", "세 번째 이유입니다."];
+
+  const props = createOperationalRenderProps(input);
+
+  assert.deepEqual(props.reasons, input.editorial.reasons);
+});
+
+test("operational manifest rejects a reason count outside the writer contract", () => {
+  const input = manifest();
+  input.editorial.reasons = ["이유가 하나뿐입니다."];
+
+  assert.throws(
+    () => validateOperationalRenderManifest(input),
+    /editorial\.reasons must contain between two and three items/,
+  );
+});
+
 test("operational manifest rejects a non-draft reservation", () => {
   const input = manifest();
   input.reservation.status = "REVIEW_REQUIRED";

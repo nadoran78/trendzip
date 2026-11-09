@@ -43,7 +43,11 @@ function resolveRelatedKeywords(candidate, relatedKeywordIds, factCards) {
   return { relatedKeywords, droppedKeywords };
 }
 
-function createAllowedEntities(candidate, relatedKeywords) {
+function createAllowedEntities(candidate, relatedKeywords, castResearch) {
+  const castMembers =
+    castResearch?.status === "FOUND" && Array.isArray(castResearch.castMembers)
+      ? castResearch.castMembers
+      : [];
   return [
     {
       name: candidate.keyword,
@@ -55,6 +59,11 @@ function createAllowedEntities(candidate, relatedKeywords) {
       type: keyword.category ?? "KEYWORD",
       source: "RELATED_KEYWORD",
     })),
+    ...castMembers.map((member) => ({
+      name: member.name,
+      type: "인물",
+      source: "CAST_RESEARCH",
+    })),
   ];
 }
 
@@ -63,6 +72,7 @@ export function createEditorialBrief({
   selection,
   factCards,
   generatedAt,
+  castResearch = null,
   formatEligibilityResolver = validateEditorialFormatEligibility,
 }) {
   if (!candidate || typeof candidate.keyword !== "string") {
@@ -93,13 +103,15 @@ export function createEditorialBrief({
     keywordId: candidate.keywordId,
     keyword: candidate.keyword,
     generation: candidate.generation,
+    category: candidate.category ?? null,
     requestedEditorialFormat: selection.editorialFormat,
     editorialFormat: formatEligibility.resolvedFormat,
     eventType: selection.eventType,
     generatedAt,
     facts: verifiedFacts,
     relatedKeywords,
-    allowedEntities: createAllowedEntities(candidate, relatedKeywords),
+    allowedEntities: createAllowedEntities(candidate, relatedKeywords, castResearch),
+    castResearch,
     prohibitedClaims: [...PROHIBITED_CLAIMS],
     formatEligibility,
     reviewWarnings: [

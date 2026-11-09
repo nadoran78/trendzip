@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DUPLICATE_POLICY_ACTIONS, DUPLICATE_POLICY_REASONS } from "./duplicate-policy.mjs";
+import { DUPLICATE_POLICY_ACTIONS, DUPLICATE_POLICY_REASONS, evaluateDuplicatePolicy } from "./duplicate-policy.mjs";
 import { createCanonicalTopicKey } from "./editorial-draft-composer.mjs";
 import {
   resolveStabilityMetric,
@@ -138,6 +138,7 @@ test("dry run skips Gemini, reservations and repeat delays when all candidates a
     },
     editorialPlanner: { createPlan: unexpected },
     editorialWriter: { createDraft: unexpected },
+    castResearchClient: { research: unexpected },
     duplicatePolicy: unexpected,
     sleepImpl: unexpected,
     now: new Date("2026-08-21T03:00:00Z"),
@@ -147,6 +148,42 @@ test("dry run skips Gemini, reservations and repeat delays when all candidates a
   assert.deepEqual(report.iterations, []);
   assert.equal(report.stability.attemptedCount, 0);
   assert.equal(report.stability.fullySuccessful, false);
+});
+
+test("manual dry run researches the selected work on each iteration and never reserves", async () => {
+  let researchCalls = 0;
+  const report = await runOperationalDraftDryRun({
+    config: {
+      candidateLimitPerGeneration: 10, maximumCandidateAgeHours: 72, historyWindowDays: 30,
+      dryRunCount: 2, dryRunIntervalMs: 0,
+    },
+    apiClient: {
+      async getKeywordList(generation) {
+        return { generation, keywords: generation === "TEEN" ? [{ id: 101 }] : [] };
+      },
+      async getKeywordDetail() { return candidate; },
+      async getRecentShortformContents() { return []; },
+      reserveDraft: () => assert.fail("Dry run must never reserve"),
+    },
+    editorialPlanner: { async createPlan(input) { return plannerResult(input); } },
+    castResearchClient: { async research({ candidate: selected }) {
+      assert.equal(selected.keywordId, 101);
+      researchCalls += 1;
+      return {
+        status: "FOUND", castMembers: [{ name: "현빈", sources: [] }],
+        sources: [], unattributedCastMembers: ["현빈"],
+      };
+    } },
+    duplicatePolicy: evaluateDuplicatePolicy,
+    keywordId: 101, now: new Date("2026-08-21T03:00:00Z"),
+  });
+  assert.equal(researchCalls, 2);
+  assert.equal(report.stability.successfulCount, 2);
+  for (const iteration of report.iterations) {
+    assert.match(iteration.finalDraft.summary, /현빈/);
+    assert.match(iteration.finalDraft.narration.overview, /현빈/);
+    assert.ok(iteration.reviewWarnings.some(({ code }) => code === "CAST_RESEARCH_UNGROUNDED"));
+  }
 });
 
 test("dry run reuses one API context, compares repeated plans, and never reserves a draft", async () => {
