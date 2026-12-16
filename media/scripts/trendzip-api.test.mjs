@@ -167,3 +167,110 @@ test("API wrapper failure is exposed with status and error code", async () => {
       error.code === "UNAUTHORIZED",
   );
 });
+
+test("GET timeout retries once with a fresh signal and returns the recovered detail", async () => {
+  const signals = [];
+  const waits = [];
+  const client = createTrendzipApiClient({
+    baseUrl: "https://api.example.com", timeoutMs: 15_000,
+    sleepImpl: async (delay) => waits.push(delay),
+    fetchImpl: async (url, { signal }) => {
+      signals.push(signal);
+      if (signals.length === 1) throw new DOMException("Aborted", "TimeoutError");
+      return jsonResponse({ success: true, data: { keywordId: 101, keyword: "키워드" } });
+    },
+  });
+  assert.equal((await client.getKeywordDetail(101)).keywordId, 101);
+  assert.equal(signals.length, 2);
+  assert.notEqual(signals[0], signals[1]);
+  assert.deepEqual(waits, [1000]);
+});
+
+test("exhausted timeout reports the method, keyword ID, limit and attempt count without credentials", async () => {
+  let calls = 0;
+  const client = createTrendzipApiClient({
+    baseUrl: "https://api.example.com", timeoutMs: 15_000,
+    mediaOperationsApiKey: "secret-key",
+    sleepImpl: async () => {},
+    fetchImpl: async () => { calls += 1; throw new DOMException("Aborted", "TimeoutError"); },
+  });
+  await assert.rejects(() => client.getKeywordDetail(101), (error) => {
+    assert.equal(error.code, "REQUEST_TIMEOUT");
+    assert.equal(error.path, "/api/ops/media/keywords/101");
+    assert.equal(error.attempts, 2);
+    assert.match(error.message, /GET .*101.*15000ms.*2 attempt/);
+    assert.doesNotMatch(error.message, /secret-key/);
+    return true;
+  });
+  assert.equal(calls, 2);
+});
+
+test("GET retries transient HTTP failures and preserves the final API error", async () => {
+  const statuses = [503, 502];
+  const waits = [];
+  const client = createTrendzipApiClient({
+    baseUrl: "https://api.example.com",
+    sleepImpl: async (delay) => waits.push(delay),
+    fetchImpl: async () => jsonResponse({
+      success: false, data: null, error: { code: "UPSTREAM_BUSY", message: "Busy" },
+    }, { status: statuses.shift() }),
+  });
+  await assert.rejects(() => client.getKeywordDetail(101), (error) => {
+    assert.equal(error.status, 502);
+    assert.equal(error.code, "UPSTREAM_BUSY");
+    assert.equal(error.attempts, 2);
+    assert.match(error.message, /GET .*101.*Busy/);
+    return true;
+  });
+  assert.deepEqual(waits, [1000]);
+});
+
+test("authentication failures and POST timeouts are never retried", async () => {
+  for (const mode of ["auth", "post"]) {
+    let calls = 0;
+    const client = createTrendzipApiClient({
+      baseUrl: "https://api.example.com",
+      sleepImpl: () => assert.fail("No retry delay expected"),
+      fetchImpl: async () => {
+        calls += 1;
+        if (mode === "post") throw new DOMException("Aborted", "TimeoutError");
+        return jsonResponse({ success: false, data: null, error: { code: "UNAUTHORIZED" } }, { status: 401 });
+      },
+    });
+    await assert.rejects(() => mode === "post" ? client.reserveDraft({}) : client.getKeywordDetail(101));
+    assert.equal(calls, 1);
+  }
+});
+
+test("GET network failure retries only once", async () => {
+  let calls = 0;
+  const client = createTrendzipApiClient({
+    baseUrl: "https://api.example.com", sleepImpl: async () => {},
+    fetchImpl: async () => { calls += 1; throw new TypeError("fetch failed"); },
+  });
+  await assert.rejects(() => client.getKeywordDetail(101), (error) => error.code === "NETWORK_ERROR");
+  assert.equal(calls, 2);
+});
+
+test("timeout while reading the response body also retries with a fresh request", async () => {
+  let calls = 0;
+  const client = createTrendzipApiClient({
+    baseUrl: "https://api.example.com", timeoutMs: 5, sleepImpl: async () => {},
+    fetchImpl: async (url, { signal }) => {
+      calls += 1;
+      if (calls > 1) return jsonResponse({ success: true, data: { keywordId: 101, keyword: "키워드" } });
+      return {
+        ok: true, status: 200,
+        text: () => new Promise((resolve, reject) => {
+          const guard = setTimeout(() => reject(new Error("Expected response-body abort")), 1000);
+          signal.addEventListener("abort", () => {
+            clearTimeout(guard);
+            reject(new DOMException("Body read aborted", "AbortError"));
+          }, { once: true });
+        }),
+      };
+    },
+  });
+  assert.equal((await client.getKeywordDetail(101)).keywordId, 101);
+  assert.equal(calls, 2);
+});

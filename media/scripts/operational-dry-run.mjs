@@ -1,4 +1,5 @@
 import { createEvidenceDiagnostics } from "./evidence-diagnostics.mjs";
+import { candidateSelectionDecision, selectOperationalCandidates } from "./candidate-selection.mjs";
 import {
   evaluateOperationalDraft,
   loadOperationalDraftContext,
@@ -27,8 +28,8 @@ export function resolveStabilityMetric(successfulCount, uniqueValueCount) {
 }
 
 export function summarizeDryRunStability(iterations) {
-  if (!Array.isArray(iterations) || iterations.length === 0) {
-    throw new Error("At least one dry-run iteration is required.");
+  if (!Array.isArray(iterations)) {
+    throw new Error("Dry-run iterations must be an array.");
   }
 
   const successfulIterations = iterations.filter((iteration) => iteration.status === "SUCCESS");
@@ -64,7 +65,7 @@ export function summarizeDryRunStability(iterations) {
       (iteration) => iteration.writerDiagnostics.fallbackUsed,
     ).length,
     comparisonEligible: successfulCount >= 2,
-    fullySuccessful: successfulCount === iterations.length,
+    fullySuccessful: iterations.length > 0 && successfulCount === iterations.length,
     stablePrimaryKeyword: resolveStabilityMetric(successfulCount, primaryKeywordIds.length),
     stableTopicKey: resolveStabilityMetric(successfulCount, topicKeys.length),
     stableEventKey: resolveStabilityMetric(successfulCount, eventKeys.length),
@@ -103,19 +104,25 @@ export async function runOperationalDraftDryRun({
   apiClient,
   editorialPlanner,
   editorialWriter = null,
+  castResearchClient = null,
   duplicatePolicy,
   now = new Date(),
   sleepImpl = defaultSleep,
+  keywordId = null,
 }) {
-  const context = await loadOperationalDraftContext({ config, apiClient, now });
+  const context = selectOperationalCandidates(
+    await loadOperationalDraftContext({ config, apiClient, now }),
+    keywordId,
+  );
   const iterations = [];
 
-  for (let index = 0; index < config.dryRunCount; index += 1) {
+  for (let index = 0; context.candidates.length > 0 && index < config.dryRunCount; index += 1) {
     try {
       const evaluation = await evaluateOperationalDraft({
         context,
         editorialPlanner,
         editorialWriter,
+        castResearchClient,
         duplicatePolicy,
       });
       const { draft } = evaluation;
@@ -150,7 +157,11 @@ export async function runOperationalDraftDryRun({
     mode: "DRY_RUN",
     generatedAt: context.generatedAt,
     historyFrom: context.historyFrom,
-    candidateCount: context.candidates.length,
+    candidateCount: context.candidateSelection.candidateCount,
+    candidateSelection: context.candidateSelection,
+    ...(context.candidates.length === 0
+      ? { duplicateDecision: candidateSelectionDecision(context) }
+      : {}),
     recentContentCount: context.recentContents.length,
     stability: summarizeDryRunStability(iterations),
     iterations,

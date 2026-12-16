@@ -82,3 +82,25 @@ test("composer truncates long metadata instead of failing the draft", () => {
   assert.ok(Array.from(plan.summary).length <= 100);
   assert.equal(plan.reasons.every((reason) => Array.from(reason).length <= 100), true);
 });
+
+test("composer includes a researched cast member when research found one", () => {
+  const plan = composeEditorialDraft({
+    candidate,
+    selection: {
+      primaryKeywordId: 101,
+      editorialFormat: "WHY_NOW",
+      eventType: "TRAILER_RELEASE",
+      relatedKeywordIds: [],
+      evidenceSelections: [],
+    },
+    factCards,
+    castResearch: {
+      status: "FOUND",
+      castMembers: [{ name: "현빈", sources: [{ title: "공식", url: "https://example.com" }] }],
+      sources: [{ title: "공식", url: "https://example.com" }],
+    },
+  });
+
+  assert.match(plan.summary, /현빈/);
+  assert.match(plan.narration.overview, /현빈/);
+});

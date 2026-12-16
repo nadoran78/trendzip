@@ -153,6 +153,24 @@
 
 ## 최근 완료
 
+### MEDIA-009 숏폼 후보 재선정과 명시 선택
+
+- 상태: DONE
+- 브랜치: `codex/media-009-shortform-candidate-selection`
+- 완료일: 2026-12-16
+- 결과: 최근 30일 활성 주제를 Gemini 호출 전에 제외하고, 후보·사유 조회와 ID 지정 생성·dry-run을 연결했다. 상세 조회 동시 실행 3개 제한, GET 1회 재시도와 오류 진단을 추가했고 MEDIA-008의 출연진·대본 개선을 함께 통합해 develop에 반영했다.
+- 검증: 2026-12-16 병합 결과에서 `./dev/verify --quick`(미디어 178건·타입, 앱인토스 25건, Worker 11건과 각 lint·타입, backend ktlint), 맥락·diff 검사와 전체 Git 이력 Gitleaks를 통과했다. 전체 DB/build와 실제 생성 API는 실행하지 않았다.
+- 운영 메모: 새 초안부터 적용되며 기존 manifest·렌더는 보존한다. 실제 Gemini·TTS·운영 예약은 병합 검증에서 실행하지 않는다.
+
+### MEDIA-008 작품형 숏폼 출연진 보조 조사
+
+- 상태: DONE
+- 브랜치: `codex/media-008-work-cast-context`
+- 완료일: 2026-12-16
+- 결과: 작품형 후보의 Google Search 출연진 보조 조사, Brief 출처 보존, 작성기·fallback의 배우 반영과 이유 2~3개 렌더 계약을 MEDIA-009와 함께 develop에 반영했다.
+- 검증: 통합 테스트에서 출처 연결·미연결 경고, 조사 실패의 비차단 처리, 작성기 실패 시 배우 유지와 렌더 입력까지 확인했다.
+- 운영 메모: 출처 없는 조사 이름은 사람 검수 경고를 유지하고, 최근 주제로 보류된 후보에는 출연진 조사를 호출하지 않는다.
+
 ### APPINTOSS-006 앱인토스 광고 SDK 초기화 보정
 
 - 상태: DONE
@@ -180,23 +198,3 @@
 - 결과: 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com`에 배포하고, Worker 전용 Access Service Token·`Service Auth` 정책·CORS·allowlist·30초 캐시를 구성했다.
 - 운영 검증: 운영·QR Origin의 세 허용 읽기 API `200`, preflight `204`, 비허용 Origin CORS 미반환, 비허용 메서드 `405`, 원본 API 직접 접근 `401`을 확인했다.
 - 검증: Worker 타입 검사·단위 테스트 9건, Wrangler dry-run, 로컬 CORS 검증, `./dev/verify --quick`, Gitleaks를 통과했다.
-
-### APPINTOSS-001 앱인토스 출시 준비
-
-- 상태: DONE
-- 브랜치: `codex/appintoss-001-launch-preparation`
-- 완료일: 2026-08-31
-- 결과: 앱인토스 SDK 3.x, 콘솔·CORS·Cloudflare Worker BFF·분석·심사 준비 로드맵을 문서화하고, `apps-in-toss/` 최소 WebView 프로젝트와 YouTube 공식 iframe 재생 화면을 구현했다.
-- 운영 검증: 테스트 번들 `20260830-2`에서 iOS 토스 앱의 인라인 재생, 전체화면 `X` 복귀, 미니앱 뒤로 가기와 Safe Area를 확인했다. 심사 제출·정식 출시는 수행하지 않았다.
-- 후속 메모: YouTube 공식 플레이어의 내장 `YouTube에서 보기` 동작은 심사 전 채널톡 허용 답변을 보관하고, Worker BFF는 `APPINTOSS-002`로 분리한다.
-- 검증: 앱인토스 lint·build, `./dev/verify --quick`, 맥락 검사와 staged Gitleaks를 통과했다.
-
-### MEDIA-005 운영 숏폼 렌더링 및 사람 승인 게이트
-
-- 상태: DONE
-- 브랜치: `codex/media-005-render-review-gate`
-- 완료일: 2026-08-29
-- 결과: 운영 manifest를 실제 Gemini TTS와 워터마크 없는 `1.3x` `PUBLIC_CANDIDATE` MP4로 렌더링하고, 파일 hash·영상 규격을 검증한 뒤 최신 아티팩트만 검수할 수 있는 등록·결정 게이트를 구현했다.
-- 운영 검증: 사용자가 최신 공개 후보를 전체 재생 검수하고 명시적으로 승인한 뒤 YouTube에 수동 게시했다.
-- 운영 메모: 첫 공개 후보의 운영 등록·승인·게시 검증이 끝났으므로 `MEDIA-006`은 별도 작업으로 만들지 않는다. 향후 자동 업로드와 영상 품질 개선은 장기 운영 메모로만 관리한다.
-- 검증: 백엔드 렌더·검수 테스트 16건, 미디어 테스트 137건, TypeScript 검사, `./dev/verify --quick`, `./dev/check-context --strict`, Gitleaks를 통과했다.

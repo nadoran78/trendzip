@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DUPLICATE_POLICY_ACTIONS, DUPLICATE_POLICY_REASONS } from "./duplicate-policy.mjs";
+import { DUPLICATE_POLICY_ACTIONS, DUPLICATE_POLICY_REASONS, evaluateDuplicatePolicy } from "./duplicate-policy.mjs";
+import { createCanonicalTopicKey } from "./editorial-draft-composer.mjs";
+import { validateEditorialWriterDraft } from "./editorial-writer-validation.mjs";
+import { createOperationalRenderProps } from "./operational-render-input.mjs";
 import { prepareOperationalDraft } from "./operational-draft-runner.mjs";
 
 const detail = {
@@ -133,6 +136,112 @@ function createApiClient() {
   };
 }
 
+test("runner excludes a recent topic before planning and reserves a different available topic", async () => {
+  const apiClient = createApiClient();
+  const old = { ...detail, keywordId: 201, keyword: "기존 작품" };
+  apiClient.getKeywordList = async (generation) => ({
+    generation, keywords: generation === "TEEN" ? [{ id: 201 }, { id: 101 }] : [],
+  });
+  apiClient.getKeywordDetail = async (id) => id === 201 ? old : detail;
+  apiClient.getRecentShortformContents = async () => [{
+    id: 10, status: "PUBLISHED", topicKey: createCanonicalTopicKey(old.keyword),
+  }];
+  const result = await prepareOperationalDraft({
+    config, apiClient, now: new Date("2026-08-21T03:00:00Z"),
+    editorialPlanner: { async createPlan(input) {
+      assert.deepEqual(input.candidates.map(({ keywordId }) => keywordId), [101]);
+      return planResult(input, { plan: { ...plan, topicKey: createCanonicalTopicKey(detail.keyword) } });
+    } },
+    duplicatePolicy: evaluateDuplicatePolicy,
+  });
+  assert.equal(result.manifest.source.keywordId, 101);
+  assert.equal(apiClient.calls.reservedDraft.primaryKeywordId, 101);
+  assert.equal(result.candidateSelection.candidates.find(({ keywordId }) => keywordId === 201).conflictingContentId, 10);
+});
+
+test("runner skips all generation and reservation when candidates are recent, absent or unknown", async () => {
+  for (const mode of ["recent", "empty", "unknown", "manual-recent"]) {
+    const apiClient = createApiClient();
+    if (mode === "empty") apiClient.getKeywordList = async (generation) => ({ generation, keywords: [] });
+    if (mode.includes("recent")) apiClient.getRecentShortformContents = async () => [{
+      id: 10, status: "DRAFT", topicKey: createCanonicalTopicKey(detail.keyword),
+    }];
+    const unexpected = () => assert.fail("No generation or final draft evaluation is expected");
+    const result = await prepareOperationalDraft({
+      config, apiClient, now: new Date("2026-08-21T03:00:00Z"),
+      keywordId: mode === "unknown" ? 999 : mode === "manual-recent" ? 101 : null,
+      editorialPlanner: { createPlan: unexpected },
+      editorialWriter: { createDraft: unexpected },
+      castResearchClient: { research: unexpected },
+      duplicatePolicy: unexpected,
+    });
+    assert.equal(result.generationAttemptCount, 0);
+    assert.equal(result.manifest, null);
+    assert.equal(apiClient.calls.reservedDraft, null);
+    assert.equal(result.duplicateDecision.reason,
+      mode === "unknown" ? "KEYWORD_NOT_AVAILABLE"
+        : mode === "manual-recent" ? "RECENT_TOPIC" : "NO_ELIGIBLE_CANDIDATE");
+    if (mode === "manual-recent") assert.equal(result.duplicateDecision.conflictingContentId, 10);
+  }
+});
+
+test("manual work selection preserves both generations and passes researched cast and three reasons to rendering", async () => {
+  const apiClient = createApiClient();
+  apiClient.getKeywordList = async (generation) => ({
+    generation, keywords: [{ id: generation === "TEEN" ? 101 : 202 }],
+  });
+  apiClient.getKeywordDetail = async (id) => ({
+    ...detail, keywordId: id, generation: id === 101 ? "TEEN" : "TWENTY",
+  });
+  const result = await prepareOperationalDraft({
+    config, apiClient, keywordId: 202, now: new Date("2026-08-21T03:00:00Z"),
+    editorialPlanner: { async createPlan(input) {
+      assert.deepEqual(input.candidates.map(({ keywordId }) => keywordId), [202]);
+      return planResult(input, {
+        plan: { ...plan, primaryKeywordId: 202 },
+        selection: { ...selection, primaryKeywordId: 202 },
+      });
+    } },
+    castResearchClient: { async research({ candidate }) {
+      assert.equal(candidate.keywordId, 202);
+      return {
+        status: "FOUND",
+        castMembers: [{ name: "현빈", sources: [{ title: "작품 소개", url: "https://example.com/work" }] }],
+        sources: [{ title: "작품 소개", url: "https://example.com/work" }],
+        unattributedCastMembers: [],
+      };
+    } },
+    editorialWriter: { async createDraft({ editorialBrief }) {
+      assert.equal(editorialBrief.castResearch.castMembers[0].name, "현빈");
+      const referencedText = (text) => ({ text, factIds: ["fact-1"] });
+      const writerDraft = {
+        ...plan,
+        summary: "현빈 출연작 메이드 인 코리아의 메인 예고편을 살펴봅니다.",
+        reasons: [...plan.reasons, "영상 제목에 작품명과 메인 예고편이 함께 나옵니다."].map(referencedText),
+        narration: {
+          hook: referencedText(plan.narration.hook),
+          overview: referencedText("현빈 출연작 메이드 인 코리아의 메인 예고편입니다."),
+          reasons: referencedText(plan.narration.reasons),
+          evidence: referencedText(plan.narration.evidence),
+        },
+      };
+      return {
+        plan: validateEditorialWriterDraft(writerDraft, editorialBrief),
+        writerDraft, attemptCount: 1, repairDiagnostics: null,
+      };
+    } },
+    duplicatePolicy: evaluateDuplicatePolicy,
+  });
+  assert.equal(result.manifest.source.sourceGeneration, "BOTH");
+  assert.equal(result.manifest.source.keywordId, 202);
+  assert.deepEqual(result.manifest.source.generationObservations.map(({ keywordId }) => keywordId), [101, 202]);
+  assert.equal(result.manifest.writing.fallbackUsed, false);
+  const renderProps = createOperationalRenderProps(result.manifest);
+  assert.match(renderProps.summary, /현빈/);
+  assert.match(renderProps.narration.overview, /현빈/);
+  assert.equal(renderProps.reasons.length, 3);
+});
+
 test("operational runner reserves an allowed draft and returns a review manifest", async () => {
   const apiClient = createApiClient();
   const editorialPlanner = {
@@ -256,6 +365,121 @@ test("operational runner uses the verified brief writer output", async () => {
   assert.deepEqual(result.manifest.writing.writerDraft, writerDraft);
   assert.equal(result.manifest.writing.fallbackUsed, false);
   assert.equal(result.writerDiagnostics.attemptCount, 2);
+});
+
+test("operational runner enriches a screen-work draft with grounded cast research", async () => {
+  const apiClient = createApiClient();
+  const result = await prepareOperationalDraft({
+    config,
+    apiClient,
+    editorialPlanner: { async createPlan(input) { return planResult(input); } },
+    castResearchClient: {
+      async research({ candidate }) {
+        assert.equal(candidate.keyword, "메이드 인 코리아");
+        return {
+          status: "FOUND",
+          castMembers: [
+            {
+              name: "현빈",
+              sources: [{ title: "공식 작품 소개", url: "https://example.com/made-in-korea" }],
+            },
+          ],
+          sources: [{ title: "공식 작품 소개", url: "https://example.com/made-in-korea" }],
+        };
+      },
+    },
+    duplicatePolicy: () => ({
+      action: DUPLICATE_POLICY_ACTIONS.ALLOW,
+      reason: DUPLICATE_POLICY_REASONS.NO_DUPLICATE,
+      conflictingContentId: null,
+    }),
+    now: new Date("2026-08-21T03:00:00.000Z"),
+  });
+
+  assert.match(apiClient.calls.reservedDraft.title, /메이드 인 코리아/);
+  assert.match(result.manifest.editorial.summary, /현빈/);
+  assert.match(result.manifest.editorial.narration.overview, /현빈/);
+  assert.equal(result.manifest.editorialBrief.castResearch.castMembers[0].name, "현빈");
+  assert.equal(
+    result.manifest.editorialBrief.castResearch.sources[0].url,
+    "https://example.com/made-in-korea",
+  );
+});
+
+test("operational runner uses an unattributed cast result and records a review warning", async () => {
+  const apiClient = createApiClient();
+  const result = await prepareOperationalDraft({
+    config,
+    apiClient,
+    editorialPlanner: { async createPlan(input) { return planResult(input); } },
+    castResearchClient: {
+      async research() {
+        return {
+          status: "FOUND",
+          castMembers: [{ name: "현빈", sources: [] }],
+          sources: [],
+          unattributedCastMembers: ["현빈"],
+        };
+      },
+    },
+    duplicatePolicy: () => ({
+      action: DUPLICATE_POLICY_ACTIONS.ALLOW,
+      reason: DUPLICATE_POLICY_REASONS.NO_DUPLICATE,
+      conflictingContentId: null,
+    }),
+    now: new Date("2026-08-21T03:00:00.000Z"),
+  });
+
+  assert.match(result.manifest.editorial.summary, /현빈/);
+  assert.deepEqual(result.manifest.editorialBrief.castResearch.unattributedCastMembers, ["현빈"]);
+  assert.deepEqual(result.manifest.reviewWarnings.at(-1), {
+    code: "CAST_RESEARCH_UNGROUNDED",
+    message: "Cast research returned names without a Google Search source link; human review is required.",
+    castMembers: ["현빈"],
+  });
+});
+
+test("operational runner preserves a draft when cast research is unavailable", async () => {
+  const apiClient = createApiClient();
+  const castResearchError = new Error("search unavailable");
+  castResearchError.code = "CAST_RESEARCH_REQUEST_FAILED";
+  const result = await prepareOperationalDraft({
+    config,
+    apiClient,
+    editorialPlanner: { async createPlan(input) { return planResult(input); } },
+    castResearchClient: { async research() { throw castResearchError; } },
+    duplicatePolicy: () => ({
+      action: DUPLICATE_POLICY_ACTIONS.ALLOW,
+      reason: DUPLICATE_POLICY_REASONS.NO_DUPLICATE,
+      conflictingContentId: null,
+    }),
+    now: new Date("2026-08-21T03:00:00.000Z"),
+  });
+
+  assert.equal(result.reservation.id, 77);
+  assert.deepEqual(result.manifest.reviewWarnings.at(-1), {
+    code: "CAST_RESEARCH_UNAVAILABLE",
+    message: "Grounded cast research was unavailable, so the draft will be created without cast enrichment.",
+    reason: "CAST_RESEARCH_REQUEST_FAILED",
+  });
+});
+
+test("writer failure retains researched cast in the deterministic fallback", async () => {
+  const result = await prepareOperationalDraft({
+    config, apiClient: createApiClient(), keywordId: 101,
+    editorialPlanner: { async createPlan(input) { return planResult(input); } },
+    castResearchClient: { async research() {
+      return { status: "FOUND", castMembers: [{ name: "현빈", sources: [] }], sources: [], unattributedCastMembers: ["현빈"] };
+    } },
+    editorialWriter: { async createDraft() { throw new Error("Writer unavailable"); } },
+    duplicatePolicy: evaluateDuplicatePolicy,
+    now: new Date("2026-08-21T03:00:00Z"),
+  });
+  assert.equal(result.manifest.writing.fallbackUsed, true);
+  assert.match(result.manifest.editorial.summary, /현빈/);
+  assert.match(result.manifest.editorial.narration.overview, /현빈/);
+  assert.ok(result.manifest.reviewWarnings.some(({ code }) => code === "CAST_RESEARCH_UNGROUNDED"));
+  assert.ok(result.manifest.reviewWarnings.some(({ code }) => code === "EDITORIAL_WRITER_FALLBACK"));
 });
 
 test("operational runner falls back when the Gemini writer remains invalid", async () => {
