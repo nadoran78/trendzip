@@ -56,6 +56,8 @@ jobs:
           cache-dependency-path: |
             frontend/package-lock.json
             media/package-lock.json
+            workers/appintoss-bff/package-lock.json
+            apps-in-toss/package-lock.json
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -63,6 +65,14 @@ jobs:
 
       - name: Install media dependencies
         working-directory: media
+        run: npm ci
+
+      - name: Install Apps in Toss Worker dependencies
+        working-directory: workers/appintoss-bff
+        run: npm ci
+
+      - name: Install Apps in Toss WebView dependencies
+        working-directory: apps-in-toss
         run: npm ci
 
       - name: Run repository verification

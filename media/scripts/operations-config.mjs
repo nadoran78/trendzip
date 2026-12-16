@@ -73,10 +73,29 @@ export function loadMediaOperationsConfig(env = process.env) {
   });
 }
 
-export function loadOperationalDraftConfig(env = process.env) {
-  const mediaOperationsConfig = loadMediaOperationsConfig(env);
+export function loadOperationalCandidateConfig(env = process.env) {
   return Object.freeze({
-    ...mediaOperationsConfig,
+    ...loadMediaOperationsConfig(env),
+    candidateDetailConcurrency: parsePositiveInteger(
+      env.MEDIA_CANDIDATE_DETAIL_CONCURRENCY,
+      "MEDIA_CANDIDATE_DETAIL_CONCURRENCY",
+      3,
+      10,
+    ),
+    candidateLimitPerGeneration: parsePositiveInteger(
+      env.MEDIA_CANDIDATE_LIMIT_PER_GENERATION,
+      "MEDIA_CANDIDATE_LIMIT_PER_GENERATION",
+      DEFAULT_CANDIDATE_LIMIT_PER_GENERATION,
+      20,
+    ),
+    historyWindowDays: 30,
+    maximumCandidateAgeHours: MAXIMUM_CANDIDATE_AGE_HOURS,
+  });
+}
+
+export function loadOperationalDraftConfig(env = process.env) {
+  return Object.freeze({
+    ...loadOperationalCandidateConfig(env),
     geminiApiKey: requireString(env.GEMINI_API_KEY, "GEMINI_API_KEY"),
     geminiBaseUrl: requireUrl(
       env.GEMINI_BASE_URL ?? DEFAULT_GEMINI_BASE_URL,
@@ -85,12 +104,6 @@ export function loadOperationalDraftConfig(env = process.env) {
     geminiModel: requireString(
       env.GEMINI_EDITORIAL_MODEL ?? DEFAULT_GEMINI_MODEL,
       "GEMINI_EDITORIAL_MODEL",
-    ),
-    candidateLimitPerGeneration: parsePositiveInteger(
-      env.MEDIA_CANDIDATE_LIMIT_PER_GENERATION,
-      "MEDIA_CANDIDATE_LIMIT_PER_GENERATION",
-      DEFAULT_CANDIDATE_LIMIT_PER_GENERATION,
-      20,
     ),
     geminiRepairDelayMs: parseNonNegativeInteger(
       env.MEDIA_GEMINI_REPAIR_DELAY_MS,
@@ -110,7 +123,5 @@ export function loadOperationalDraftConfig(env = process.env) {
       DEFAULT_DRY_RUN_INTERVAL_MS,
       60_000,
     ),
-    historyWindowDays: 30,
-    maximumCandidateAgeHours: MAXIMUM_CANDIDATE_AGE_HOURS,
   });
 }

@@ -9,6 +9,7 @@
 .env.*
 !.env.example
 !.env.*.example
+!apps-in-toss/.env.production
 
 # Credentials / private keys
 secrets/
@@ -47,3 +48,9 @@ coverage/
 # Programmatic media output
 media/out/
 media/.remotion/
+
+# Excercise
+excercise/**
+
+# Local Apps in Toss registration preview captures
+apps-in-toss/preview/

@@ -58,7 +58,14 @@ function createReasons(factCards) {
   ];
 }
 
-export function composeEditorialDraft({ candidate, selection, factCards }) {
+function researchedCastNames(castResearch) {
+  if (castResearch?.status !== "FOUND" || !Array.isArray(castResearch.castMembers)) return [];
+  return castResearch.castMembers
+    .map((member) => member?.name)
+    .filter((name) => typeof name === "string" && name.trim().length > 0);
+}
+
+export function composeEditorialDraft({ candidate, selection, factCards, castResearch = null }) {
   if (!candidate || typeof candidate.keyword !== "string") {
     throw new Error("candidate.keyword is required to compose an editorial draft.");
   }
@@ -70,13 +77,15 @@ export function composeEditorialDraft({ candidate, selection, factCards }) {
   }
 
   const keyword = candidate.keyword.trim();
+  const castNames = researchedCastNames(castResearch);
+  const castSummary = castNames.length > 0 ? `${castNames.slice(0, 2).join("·")} 출연작 ` : "";
   const title = fitText(
     TITLE_TEMPLATES[selection.editorialFormat](keyword),
     EDITORIAL_TEXT_LIMITS.title,
   );
   const hook = fitText(`오늘의 키워드, ${keyword}`, EDITORIAL_TEXT_LIMITS.hook);
   const summary = fitText(
-    `관련 영상 ${factCards.length}개의 제목과 채널 정보를 기준으로 '${keyword}'의 맥락을 정리했습니다.`,
+    `${castSummary}관련 영상 ${factCards.length}개의 제목과 채널 정보를 기준으로 '${keyword}'의 맥락을 정리했습니다.`,
     EDITORIAL_TEXT_LIMITS.summary,
   );
   const reasons = createReasons(factCards);
@@ -110,7 +119,9 @@ export function composeEditorialDraft({ candidate, selection, factCards }) {
     narration: {
       hook: fitText(`오늘의 키워드는 '${keyword}'입니다.`, EDITORIAL_TEXT_LIMITS.narration),
       overview: fitText(
-        `30~40대가 이해하기 쉽게 '${keyword}' 관련 영상 메타데이터를 살펴봅니다.`,
+        castNames.length > 0
+          ? `30~40대가 이해하기 쉽게 ${castNames[0]}이 출연하는 '${keyword}' 관련 영상 메타데이터를 살펴봅니다.`
+          : `30~40대가 이해하기 쉽게 '${keyword}' 관련 영상 메타데이터를 살펴봅니다.`,
         EDITORIAL_TEXT_LIMITS.narration,
       ),
       reasons: fitText(reasons.join(" "), EDITORIAL_TEXT_LIMITS.narration),

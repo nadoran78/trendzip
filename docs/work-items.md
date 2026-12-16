@@ -23,7 +23,117 @@
 
 ## ACTIVE
 
-현재 활성 작업 없음.
+### APPINTOSS-004 앱인토스 심사 제출 요건 확정
+
+- 상태: IN_PROGRESS
+- 브랜치: develop
+- 등록일: 2026-09-06
+- 시작일: 2026-09-06
+- 마지막 갱신: 2026-09-06
+- 다음 행동: 출시된 미니앱에서 Worker CORS 복구 뒤 피드·랭킹·키워드 상세 데이터 로드를 확인하고, 연령·고객 고지·YouTube iframe 관련 잔여 운영 결정을 정리한다.
+
+#### 목적
+
+- 앱인토스 정식 심사 전에 콘솔 입력값·약관·고객 문의·개인정보처리방침·YouTube 공식 iframe 예외를 확인해 제출 가능 여부와 남은 운영자 결정을 명확히 한다.
+
+#### 범위
+
+- 콘솔의 표시 이름·아이콘·기본 색상·카테고리·서비스 소개·검색 키워드·고객 문의 채널·개인정보처리방침 URL을 현재 웹 서비스와 대조한다.
+- 제휴 약관 동의의 위치와 전제 조건을 콘솔 또는 공식 지원 채널에서 확인하고, 즉시 처리 가능한 항목과 운영자 판단이 필요한 항목을 분리한다.
+- YouTube 공식 iframe의 내장 `YouTube에서 보기` 동작이 심사 범위에서 허용되는지 앱인토스 채널톡에 확인하고 답변을 보관한다.
+- 실제 출시 Origin `https://trendzip.apps.tossmini.com`의 Worker BFF CORS와 공개 읽기 API를 재검증할 최종 체크리스트를 만든다.
+- 심사 제출 직전 `.ait` 재빌드·테스트 푸시·iOS 실기기 회귀 검증 절차와 제출 메모 초안을 정리한다.
+
+#### 제외 범위
+
+- 심사 제출·정식 출시 실행, 광고·결제·로그인·푸시 기능 추가
+- WebView 기능 확장이나 Worker BFF의 신규 경로 추가
+
+#### 완료 조건
+
+- 제출 항목별 완료·미완료·담당자 상태와 근거 링크가 문서화된다.
+- 약관과 YouTube iframe 외부 이동에 대한 확인 경로가 결정된다.
+- 출시 Origin과 실기기 최종 회귀 검증 절차가 재현 가능하게 정리된다.
+
+#### 진행 상황
+
+- 워크스페이스 대표관리자의 제휴 약관 동의와 `20260905-10` 초기 번들 검수 `APPROVED` 뒤, 2026-09-06에 첫 정식 출시가 완료됐다. 콘솔 상태는 `OPEN`이고 라이브 번들은 `20260905-10`이다.
+- 출시 뒤 2026-08-25 SDK Origin 전환으로 새 정식 Origin `https://trendzip.apps.tossmini.com`이 기존 Worker allowlist에 없음을 확인했다.
+- Worker `f0b99b6b-af6e-4247-8792-f1a54b759814`에 정식 서비스·QR 테스트 Origin 두 개만 허용하도록 재배포했다. 새 정식 Origin의 preflight와 세 읽기 API CORS는 통과했고, 구 Origin은 CORS 헤더를 받지 않는다.
+- 조사 결과와 제출 순서는 `docs/ops/appintoss-submission-checklist.md`에 기록했다.
+
+#### 검증
+
+- 상태: REVIEW
+- 콘솔 읽기 전용 조회: 앱 정보·메타 검토·출시 판정·번들·라이브 버전·번들 검수 요청 상태 확인
+- Worker BFF: 새 정식 Origin `https://trendzip.apps.tossmini.com`의 `OPTIONS /api/feed` `204`, `GET /api/feed`, `GET /api/keywords`, `GET /api/keywords/252/explain` `200`과 정확한 CORS 헤더 확인. QR Origin도 `200`, 구 Origin은 CORS 헤더 미반환 확인.
+
+#### 관련 코드
+
+- `apps-in-toss/apps-in-toss.config.ts`
+- `workers/appintoss-bff/src/handler.ts`
+- `docs/ops/appintoss-submission-checklist.md`
+
+#### 인계 메모
+
+- 제휴 약관 동의와 정식 출시·번들 검수 요청은 사용자 명시 승인 없이는 실행하지 않는다.
+- Worker CORS 설정만 바뀌었으므로 `.ait` 재빌드·재출시 없이 즉시 반영됐다. 출시된 토스 앱의 실제 데이터 로드 확인이 남아 있다.
+
+### APPINTOSS-005 앱인토스 피드형 광고 도입
+
+- 상태: IN_PROGRESS
+- 브랜치: codex/appintoss-005-feed-ad
+- 등록일: 2026-09-07
+- 시작일: 2026-09-07
+- 마지막 갱신: 2026-09-07
+- 다음 행동: 출시 후 콘솔 광고 분석의 요청·수신·노출 지표를 확인하고, APPINTOSS-006 진단 보정 결과를 반영한다.
+
+#### 목적
+
+- Trendzip 영상 피드에 정책을 준수하는 단일 이미지 강조형 배너 광고를 추가해 인앱 광고 연동·분석 흐름을 검증한다.
+
+#### 범위
+
+- 네 번째 영상 카드 뒤의 이미지 강조형 배너 광고 한 개
+- 광고 SDK 지원 여부, 초기화·렌더링 실패·No Fill 시 안전한 미노출과 cleanup 처리
+- 광고 그룹 ID의 공개 빌드 설정, 테스트 ID QR 검증 및 출시 후 광고 분석 확인 절차
+
+#### 제외 범위
+
+- 전면형·보상형 광고, 광고 자동 갱신, 클릭 유도, 랭킹·키워드 상세·YouTube 플레이어 광고
+- 수익 목표 달성이나 유료 트래픽 확보
+
+#### 진행 상황
+
+- 운영자가 앱인토스 콘솔에서 이미지 강조형 배너 광고 그룹의 Google 적용을 완료하고, 발급된 운영 `adGroupId`를 공개 빌드 설정에 반영했다.
+- 코드에는 ID가 비어 있으면 광고를 렌더링하지 않는 피드형 슬롯과 SDK 어댑터를 구현했다.
+- 공식 테스트 ID를 포함한 번들 `20260907-11`(`01a07980-1e20-7206-a134-845171268485`)을 2026-09-07에 업로드·컴파일하고 본인 기기로 테스트 푸시했다.
+- 운영 `adGroupId`를 반영한 번들 `20260907-12`(`01a07a19-5def-7ee9-936b-43073c39d200`)은 2026-09-07에 검토 승인·정식 출시됐다. 콘솔의 광고 그룹은 `ENABLED`, 제한 없음 상태이며, 분석 데이터는 아직 충분하지 않다.
+
+#### 완료 조건
+
+- QR 실기기에서 테스트 광고를 확인하고, 운영 광고는 정식 출시 후 실제 피드와 콘솔 분석에서 확인한다.
+- 피드·세대 전환·영상 재생·뒤로 가기에서 광고 중복·빈 공간·레이아웃 겹침이 없다.
+- 콘솔 분석에서 광고 요청과 노출 성공을 확인하고 첫 7일 관찰 항목을 기록한다.
+
+#### 관련 코드
+
+- `apps-in-toss/src/lib/toss-ads.ts`
+- `apps-in-toss/src/components/feed-ad-slot.tsx`
+- `apps-in-toss/src/screens/feed-screen.tsx`
+- `docs/ops/appintoss-feed-advertising.md`
+
+#### 검증
+
+- 상태: PENDING
+- 자동 검증: 앱인토스 lint·typecheck·단위 테스트 23건·`.ait` 빌드 통과
+- 콘솔 검증: 테스트 번들 `20260907-11`은 `CREATED`, `isTested=true`, SDK `3.1.1`이고, 운영 광고 ID 번들 `20260907-12`는 `APPROVED`, `deployed=true`, SDK `3.1.1`임을 확인
+- 운영 검증: 테스트 광고 QR 검증을 완료했으며, 운영 광고의 실제 노출과 분석 지표 확인 및 APPINTOSS-006 진단 보정이 필요
+
+#### 인계 메모
+
+- 운영 `adGroupId`는 공개 식별자이지만, Cloudflare Access 자격증명·API 키처럼 환경변수 비밀값으로 취급하지 않는다.
+- Google 적용 상태와 광고 분석 확인은 운영자만 수행한다. 운영 광고 ID는 출시 번들에만 사용하고, QR 테스트에는 공식 테스트 ID만 사용한다.
 
 ## READY
 
@@ -43,64 +153,48 @@
 
 ## 최근 완료
 
-### MEDIA-005 운영 숏폼 렌더링 및 사람 승인 게이트
+### MEDIA-009 숏폼 후보 재선정과 명시 선택
 
 - 상태: DONE
-- 브랜치: `codex/media-005-render-review-gate`
-- 완료일: 2026-08-29
-- 결과: 운영 manifest를 실제 Gemini TTS와 워터마크 없는 `1.3x` `PUBLIC_CANDIDATE` MP4로 렌더링하고, 파일 hash·영상 규격을 검증한 뒤 최신 아티팩트만 검수할 수 있는 등록·결정 게이트를 구현했다.
-- 운영 검증: 사용자가 최신 공개 후보를 전체 재생 검수하고 명시적으로 승인한 뒤 YouTube에 수동 게시했다.
-- 운영 메모: 첫 공개 후보의 운영 등록·승인·게시 검증이 끝났으므로 `MEDIA-006`은 별도 작업으로 만들지 않는다. 향후 자동 업로드와 영상 품질 개선은 장기 운영 메모로만 관리한다.
-- 검증: 백엔드 렌더·검수 테스트 16건, 미디어 테스트 137건, TypeScript 검사, `./dev/verify --quick`, `./dev/check-context --strict`, Gitleaks를 통과했다.
+- 브랜치: `codex/media-009-shortform-candidate-selection`
+- 완료일: 2026-12-16
+- 결과: 최근 30일 활성 주제를 Gemini 호출 전에 제외하고, 후보·사유 조회와 ID 지정 생성·dry-run을 연결했다. 상세 조회 동시 실행 3개 제한, GET 1회 재시도와 오류 진단을 추가했고 MEDIA-008의 출연진·대본 개선을 함께 통합해 develop에 반영했다.
+- 검증: 2026-12-16 병합 결과에서 `./dev/verify --quick`(미디어 178건·타입, 앱인토스 25건, Worker 11건과 각 lint·타입, backend ktlint), 맥락·diff 검사와 전체 Git 이력 Gitleaks를 통과했다. 전체 DB/build와 실제 생성 API는 실행하지 않았다.
+- 운영 메모: 새 초안부터 적용되며 기존 manifest·렌더는 보존한다. 실제 Gemini·TTS·운영 예약은 병합 검증에서 실행하지 않는다.
 
-### MEDIA-004 운영 후보 자동 선정 및 제작 이력 기반 초안 생성
-
-- 상태: DONE
-- 브랜치: develop
-- 완료일: 2026-08-27
-- 결과: 운영 키워드·제작 이력 수집, Gemini 근거 선택과 Brief 전용 문안 작성, 시스템 topicKey·eventKey, 30일 중복 정책과 원자적 `DRAFT` 예약을 연결했다.
-- 운영 검증: 첫 `DRAFT(id=1)`와 manifest를 예약하고 PRIMARY 키워드 스냅샷·hash를 대조했으며, 결정적 재생에서 `EXACT_CONTENT`와 추가 예약 0회를 확인했다.
-- 운영 메모: 일반 재실행에서 선택된 별도 후보 `id=2`는 `REJECTED`로 보존했고 첫 `DRAFT(id=1)`만 MEDIA-005 입력으로 유지한다.
-- 검증: 미디어 테스트 111건, 타입 검사, 백엔드 ktlint, 프론트 lint·타입 검사, 저장소 빠른 검증과 Gitleaks를 통과했다.
-
-### MEDIA-003 숏폼 선정·편집·발행 정책 설계
+### MEDIA-008 작품형 숏폼 출연진 보조 조사
 
 - 상태: DONE
-- 브랜치: develop
-- 완료일: 2026-08-21
-- 결과: YouTube 공식 정책과 Trendzip 내부 상한을 구분하고, 후보 선정·중복 방지·편집 순환·4주 파일럿·사람 검수·사후 중단 정책을 정의했다.
-- 정책 리뷰: Trendzip 자체 순위와 데이터로 구분하기 어려운 세대 차이를 독립 편집 형식에서 제외하고, 키워드 맥락과 사건 흐름 설명으로 교체했다.
-- 후속 메모: MEDIA-004는 정책의 `topicKey`, `eventKey`, 근거, 편집 형식과 판정을 운영 후보·제작 초안에 연결한다.
-- 검증: YouTube 공식 정책 출처를 재확인했고, 미디어 테스트 28건과 `./dev/verify --quick`, `./dev/check-context`, Gitleaks를 통과했다.
+- 브랜치: `codex/media-008-work-cast-context`
+- 완료일: 2026-12-16
+- 결과: 작품형 후보의 Google Search 출연진 보조 조사, Brief 출처 보존, 작성기·fallback의 배우 반영과 이유 2~3개 렌더 계약을 MEDIA-009와 함께 develop에 반영했다.
+- 검증: 통합 테스트에서 출처 연결·미연결 경고, 조사 실패의 비차단 처리, 작성기 실패 시 배우 유지와 렌더 입력까지 확인했다.
+- 운영 메모: 출처 없는 조사 이름은 사람 검수 경고를 유지하고, 최근 주제로 보류된 후보에는 출연진 조사를 호출하지 않는다.
 
-### MEDIA-002 TTS 및 오디오 동기화 기술 스파이크
-
-- 상태: DONE
-- 브랜치: develop
-- 완료일: 2026-08-20
-- 결과: Gemini TTS 장면별 WAV, 대본 hash 기반 audio manifest, 실제 음성 길이 기반 Remotion timeline과 48.384초 H.264·AAC narrated MP4 생성 경로를 구현했다.
-- 실습 결과: 사용자가 음성 밀리초를 프레임으로 올림하고 장면 여백·최소 길이·연속 시작 시점과 전체 길이를 계산하는 timeline 로직을 구현해 정상·경계·실패 테스트를 통과했다.
-- 품질 검수: 실제 Gemini 음성의 한국어 발음, 음량, 장면 전환과 자막 동기화를 최종 MP4와 대표 장면 다섯 장에서 확인하고 기술 검증용 결과물로 승인했다.
-- 후속 메모: TTS API는 로컬 명시적 명령에서만 호출하고 생성 음성과 manifest는 Git에 포함하지 않는다. 사람 승인 게이트는 실제 게시 파이프라인 작업에서 구현한다.
-- 검증: 미디어 테스트 28건, TypeScript 검사, 실제 Gemini TTS 생성, H.264·AAC 출력 규격, 대표 장면 렌더, 저장소 빠른 검증과 Gitleaks를 통과했다.
-
-### MEDIA-001 키워드 기반 숏폼 콘텐츠 자동화
+### APPINTOSS-006 앱인토스 광고 SDK 초기화 보정
 
 - 상태: DONE
-- 브랜치: develop
-- 완료일: 2026-08-19
-- 결과: 운영 데이터와 분리한 고정 fixture, Remotion 기반 1080x1920 무음 샘플, 입력 검증과 ffprobe 출력 규격 검사를 구현했다.
-- 실습 결과: 사용자가 실제 Node 날짜 검증과 React 근거 카드 컴포넌트를 구현하고 타입 검사, 테스트와 대표 장면에서 동작을 확인했다.
-- 품질 검수: 36초 최종 MP4와 다섯 대표 장면에서 자막 가독성, 공식 출처, 샘플 표기와 CTA를 확인하고 내부 기술 검증용 결과물로 승인했다.
-- 후속 메모: 운영 자동화 전에 TTS 대안을 비교하고 사람 승인 상태를 설계한다. 반복 템플릿의 무검수 대량 게시와 권리가 불명확한 외부 자산 사용은 허용하지 않는다.
-- 검증: 미디어 타입 검사, Node 테스트 3건, 최종 MP4 렌더링, 1080x1920·30fps·36초·H.264·yuv420p·무음 규격 검사, 대표 장면 검수와 저장소 빠른 검증을 통과했다.
+- 브랜치: `codex/appintoss-006-ad-sdk-init`
+- 완료일: 2026-09-09
+- 결과: 광고 SDK 초기화를 앱 루트에서 한 번만 실행하도록 옮기고 준비 상태를 피드 슬롯에 전달했다. 초기화 실패·No Fill·렌더링 실패를 구분하며, 준비 전·실패 시에는 빈 광고 영역을 남기지 않는다. 출시 빌드에서 제외되는 dogfood 전용 Eruda 진단 콘솔과 상태 로그도 추가했다.
+- 운영 검증: 공식 테스트 ID dogfood 번들 `20260907-16`에서 `sdk_ready`·`attach_started`·`rendered`와 실제 테스트 광고를 확인했다. 운영 광고 ID 단발 진단 번들 `20260907-17`은 `no_fill`을 반환했고, 디버그 코드를 제거한 운영 번들 `20260907-18`은 검토 승인 후 정식 출시했다.
+- 운영 메모: `no_fill`은 SDK·광고 그룹 ID·부착 경로 오류가 아니라 해당 요청의 광고 재고 부족으로 판단한다. 실제 요청·수신·노출 지표는 `APPINTOSS-005`에서 콘솔 광고 분석으로 관찰한다.
+- 검증: 앱인토스 lint·typecheck·단위 테스트 25건, `.ait` 빌드, `./dev/verify --quick`, staged Gitleaks를 통과했다.
 
-### ANALYTICS-001 GA4·GTM 사용자 행동 분석 실습
+### APPINTOSS-003 앱인토스 WebView 트렌드 탐색 연동
 
 - 상태: DONE
-- 브랜치: develop
-- 완료일: 2026-08-18
-- 결과: GA4 Web Stream, GTM, Consent Mode v2와 비식별 행동 이벤트 다섯 종을 운영에 반영하고, Vercel Analytics와 GA4의 집계 기준 차이와 동의 운영 절차를 문서화했다.
-- 운영 검증: Tag Assistant가 GTM·GA4 태그를 정상 탐지했고 GA4 수집 요청 `204`, Realtime 활성 사용자와 DebugView의 `page_view`, `scroll`, `select_generation`을 확인했다. Preview에서 `select_generation`, `generation_change`, `view_keyword_detail`, `youtube_video_click`의 1회 실행을 확인했다.
-- 후속 메모: 운영 샘플에 관련 키워드가 표시될 때 `related_keyword_click`을 재확인하고, 일반 보고서 누적과 GTM 보조 관리자 추가를 운영 점검으로 남긴다.
-- 검증: 프론트 lint·타입 검사·production build·npm audit·저장소 빠른 검증·Gitleaks를 통과했고 운영 동의 변경과 GA4 Realtime·DebugView·Tag Assistant를 확인했다.
+- 브랜치: `codex/appintoss-003-webview-trend-data`
+- 완료일: 2026-09-06
+- 결과: 앱인토스 WebView를 Worker BFF 기반 실제 피드·랭킹·키워드 상세 탐색으로 교체하고, 공식 YouTube iframe 재생·내부 탐색·로딩·오류·빈 상태와 history 기반 뒤로 가기를 구현했다.
+- 운영 검증: Worker BFF의 QR Origin CORS와 세 읽기 API를 확인했으며, 테스트 번들 `20260905-10`에서 iOS 토스 앱의 그래프 원형 마커·tap tooltip, 영상 닫기 후 스크롤 복귀를 확인했다.
+- 검증: 앱인토스 lint·typecheck·단위 테스트 19건·`.ait` bundle build, `./dev/verify --quick`, staged Gitleaks를 통과했다.
+
+### APPINTOSS-002 Cloudflare Worker BFF
+
+- 상태: DONE
+- 브랜치: `codex/appintoss-002-worker-bff`
+- 완료일: 2026-09-03
+- 결과: 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com`에 배포하고, Worker 전용 Access Service Token·`Service Auth` 정책·CORS·allowlist·30초 캐시를 구성했다.
+- 운영 검증: 운영·QR Origin의 세 허용 읽기 API `200`, preflight `204`, 비허용 Origin CORS 미반환, 비허용 메서드 `405`, 원본 API 직접 접근 `401`을 확인했다.
+- 검증: Worker 타입 검사·단위 테스트 9건, Wrangler dry-run, 로컬 CORS 검증, `./dev/verify --quick`, Gitleaks를 통과했다.

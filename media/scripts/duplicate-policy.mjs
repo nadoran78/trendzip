@@ -23,6 +23,12 @@ export const DUPLICATE_BLOCKING_STATUSES = Object.freeze([
   "NEEDS_REVISION",
 ]);
 
+export function findRecentTopicContent(topicKey, recentContents) {
+  return recentContents.find((content) =>
+    DUPLICATE_BLOCKING_STATUSES.includes(content.status) && content.topicKey === topicKey,
+  );
+}
+
 export function evaluateDuplicatePolicy({ draft, recentContents }) {
   if (!draft || typeof draft !== "object") {
     throw new Error("draft is required for duplicate policy evaluation.");
@@ -51,9 +57,7 @@ export function evaluateDuplicatePolicy({ draft, recentContents }) {
     };
   }
 
-  const activeTopicContent = recentContents.find((content) =>
-    DUPLICATE_BLOCKING_STATUSES.includes(content.status) && content.topicKey === draft.topicKey,
-  );
+  const activeTopicContent = findRecentTopicContent(draft.topicKey, recentContents);
   if (activeTopicContent) {
     return {
       action: DUPLICATE_POLICY_ACTIONS.HOLD,

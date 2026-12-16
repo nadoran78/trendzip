@@ -1,4 +1,5 @@
 import { collectOperationalCandidates } from "./candidate-collector.mjs";
+import { candidateSelectionDecision, selectOperationalCandidates } from "./candidate-selection.mjs";
 import { DUPLICATE_POLICY_ACTIONS } from "./duplicate-policy.mjs";
 import { createEditorialBrief } from "./editorial-brief.mjs";
 import { composeEditorialDraft } from "./editorial-draft-composer.mjs";
@@ -20,12 +21,10 @@ export async function loadOperationalDraftContext({
       limitPerGeneration: config.candidateLimitPerGeneration,
       now,
       maximumAgeHours: config.maximumCandidateAgeHours,
+      detailConcurrency: config.candidateDetailConcurrency,
     }),
     apiClient.getRecentShortformContents(historyFrom),
   ]);
-  if (candidates.length === 0) {
-    throw new Error("No fresh operational keyword candidate with evidence is available.");
-  }
 
   return {
     generatedAt,
@@ -39,6 +38,7 @@ export async function evaluateOperationalDraft({
   context,
   editorialPlanner,
   editorialWriter = null,
+  castResearchClient = null,
   duplicatePolicy,
 }) {
   const { generatedAt, candidates, recentContents } = context;
@@ -56,6 +56,19 @@ export async function evaluateOperationalDraft({
   } = planResult;
   const generationAttemptCount = planResult.generationAttemptCount ?? 1;
   const repairDiagnostics = planResult.repairDiagnostics ?? null;
+  let castResearch = null;
+  let castResearchWarning = null;
+  if (castResearchClient) {
+    try {
+      castResearch = await castResearchClient.research({ candidate: selectedCandidate });
+    } catch (error) {
+      castResearchWarning = {
+        code: "CAST_RESEARCH_UNAVAILABLE",
+        message: "Grounded cast research was unavailable, so the draft will be created without cast enrichment.",
+        ...(typeof error?.code === "string" ? { reason: error.code } : {}),
+      };
+    }
+  }
   let editorialBrief;
   try {
     editorialBrief = createEditorialBrief({
@@ -63,6 +76,7 @@ export async function evaluateOperationalDraft({
       selection,
       factCards,
       generatedAt,
+      castResearch,
     });
   } catch (error) {
     const normalizedError = error instanceof Error ? error : new Error(String(error));
@@ -79,6 +93,7 @@ export async function evaluateOperationalDraft({
   try {
     const plannerRelatedKeywordIds = plannerFallbackPlan?.relatedKeywordIds ?? [];
     const canReusePlannerFallback =
+      castResearch?.status !== "FOUND" &&
       plannerFallbackPlan?.editorialFormat === editorialBrief.editorialFormat &&
       plannerRelatedKeywordIds.length === resolvedSelection.relatedKeywordIds.length &&
       plannerRelatedKeywordIds.every(
@@ -91,6 +106,7 @@ export async function evaluateOperationalDraft({
             candidate: selectedCandidate,
             selection: resolvedSelection,
             factCards,
+            castResearch,
           });
   } catch (error) {
     const normalizedError = error instanceof Error ? error : new Error(String(error));
@@ -109,6 +125,24 @@ export async function evaluateOperationalDraft({
   const reviewWarnings = [
     ...(Array.isArray(sourceReviewWarnings) ? sourceReviewWarnings : []),
     ...editorialBrief.reviewWarnings,
+    ...(castResearchWarning ? [castResearchWarning] : []),
+    ...(castResearch?.status === "NOT_FOUND"
+      ? [
+          {
+            code: "CAST_RESEARCH_NO_RESULT",
+            message: "Grounded cast research did not find a usable cast relationship for this screen-work candidate.",
+          },
+        ]
+      : []),
+    ...(castResearch?.status === "FOUND" && castResearch.unattributedCastMembers?.length > 0
+      ? [
+          {
+            code: "CAST_RESEARCH_UNGROUNDED",
+            message: "Cast research returned names without a Google Search source link; human review is required.",
+            castMembers: castResearch.unattributedCastMembers,
+          },
+        ]
+      : []),
   ];
   if (editorialWriter) {
     try {
@@ -148,7 +182,7 @@ export async function evaluateOperationalDraft({
   let draft;
   try {
     draft = createOperationalDraft({
-      candidates,
+      candidates: context.sourceCandidates ?? candidates,
       selectedCandidate,
       selection: resolvedSelection,
       factCards,
@@ -204,17 +238,37 @@ export async function prepareOperationalDraft({
   apiClient,
   editorialPlanner,
   editorialWriter = null,
+  castResearchClient = null,
   duplicatePolicy,
   now = new Date(),
+  keywordId = null,
 }) {
-  const context = await loadOperationalDraftContext({ config, apiClient, now });
+  const context = selectOperationalCandidates(
+    await loadOperationalDraftContext({ config, apiClient, now }),
+    keywordId,
+  );
+  if (context.candidates.length === 0) {
+    return {
+      generatedAt: context.generatedAt,
+      historyFrom: context.historyFrom,
+      candidateCount: context.candidateSelection.candidateCount,
+      candidateSelection: context.candidateSelection,
+      generationAttemptCount: 0,
+      repairDiagnostics: null,
+      writerDiagnostics: null,
+      duplicateDecision: candidateSelectionDecision(context),
+      reservation: null,
+      manifest: null,
+    };
+  }
   const evaluation = await evaluateOperationalDraft({
     context,
     editorialPlanner,
     editorialWriter,
+    castResearchClient,
     duplicatePolicy,
   });
-  const { generatedAt, historyFrom, candidates } = context;
+  const { generatedAt, historyFrom, candidateSelection } = context;
   const {
     draft,
     reviewWarnings,
@@ -228,7 +282,8 @@ export async function prepareOperationalDraft({
     return {
       generatedAt,
       historyFrom,
-      candidateCount: candidates.length,
+      candidateCount: candidateSelection.candidateCount,
+      candidateSelection,
       generationAttemptCount,
       repairDiagnostics,
       writerDiagnostics,
@@ -242,7 +297,8 @@ export async function prepareOperationalDraft({
   return {
     generatedAt,
     historyFrom,
-    candidateCount: candidates.length,
+    candidateCount: candidateSelection.candidateCount,
+    candidateSelection,
     generationAttemptCount,
     repairDiagnostics,
     writerDiagnostics,

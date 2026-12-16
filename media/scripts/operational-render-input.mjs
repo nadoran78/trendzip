@@ -106,8 +106,8 @@ export function validateOperationalRenderManifest(manifest) {
   const editorial = requireObject(manifest.editorial, "editorial");
   requireString(editorial.hook, "editorial.hook", 48);
   requireString(editorial.summary, "editorial.summary", 100);
-  if (!Array.isArray(editorial.reasons) || editorial.reasons.length !== 2) {
-    throw new Error("editorial.reasons must contain exactly two items.");
+  if (!Array.isArray(editorial.reasons) || editorial.reasons.length < 2 || editorial.reasons.length > 3) {
+    throw new Error("editorial.reasons must contain between two and three items.");
   }
   editorial.reasons.forEach((reason, index) =>
     requireString(reason, `editorial.reasons[${index}]`, 100));

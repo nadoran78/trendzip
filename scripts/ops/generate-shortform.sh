@@ -12,9 +12,11 @@ usage() {
   cat <<'EOF'
 Usage:
   ./scripts/ops/generate-shortform.sh
+  ./scripts/ops/generate-shortform.sh --keyword-id <id>
   ./scripts/ops/generate-shortform.sh <operational-manifest.json>
 
 Without a manifest, the script prepares a new operational draft before TTS and rendering.
+Recent topics are excluded before selection. --keyword-id selects one eligible candidate.
 With a manifest, it reuses that reserved DRAFT and starts from TTS generation.
 EOF
 }
@@ -39,16 +41,38 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   exit 0
 fi
 
-if [[ $# -gt 1 ]]; then
-  usage >&2
-  exit 1
-fi
+manifest_path=""
+prepare_args=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --keyword-id)
+      [[ $# -ge 2 && "$2" =~ ^[1-9][0-9]*$ ]] || fail "--keyword-id requires a positive integer."
+      [[ ${#prepare_args[@]} -eq 0 ]] || fail "--keyword-id can only be provided once."
+      prepare_args=("--keyword-id" "$2")
+      shift 2
+      ;;
+    --keyword-id=*)
+      keyword_id="${1#*=}"
+      [[ "$keyword_id" =~ ^[1-9][0-9]*$ ]] || fail "--keyword-id requires a positive integer."
+      [[ ${#prepare_args[@]} -eq 0 ]] || fail "--keyword-id can only be provided once."
+      prepare_args=("--keyword-id" "$keyword_id")
+      shift
+      ;;
+    -*) fail "Unknown option: $1" ;;
+    *)
+      [[ -z "$manifest_path" ]] || fail "Only one operational manifest may be provided."
+      manifest_path="$1"
+      shift
+      ;;
+  esac
+done
+[[ -z "$manifest_path" || ${#prepare_args[@]} -eq 0 ]] || \
+  fail "A manifest cannot be combined with --keyword-id."
 
 require_command "$NODE_BIN"
 require_command "$NPM_BIN"
 [[ -d "$MEDIA_DIR" ]] || fail "Media directory does not exist: $MEDIA_DIR"
 
-manifest_path="${1:-}"
 if [[ -z "$manifest_path" ]]; then
   printf 'Preparing a new operational draft...\n'
   prepare_stderr_file="$(mktemp "${TMPDIR:-/tmp}/trendzip-shortform-prepare.XXXXXX")"
@@ -56,7 +80,11 @@ if [[ -z "$manifest_path" ]]; then
   set +e
   prepare_output="$({
     cd "$MEDIA_DIR"
-    "$NPM_BIN" --silent run draft:prepare
+    if [[ ${#prepare_args[@]} -gt 0 ]]; then
+      "$NPM_BIN" --silent run draft:prepare -- "${prepare_args[@]}"
+    else
+      "$NPM_BIN" --silent run draft:prepare
+    fi
   } 2>"$prepare_stderr_file")"
   prepare_status=$?
   set -e

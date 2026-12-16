@@ -1,0 +1,9 @@
+# Local-only Worker configuration. Copy this file to .dev.vars, then add the
+# Worker-specific Cloudflare Access Service Token without committing it.
+API_BASE_URL=https://api-trendzip.nadoran.com
+# HTTP is allowed only for local loopback origins during `wrangler dev`.
+ALLOWED_ORIGINS=http://localhost:5173
+REQUEST_TIMEOUT_MS=8000
+CACHE_TTL_SECONDS=30
+CF_ACCESS_CLIENT_ID=
+CF_ACCESS_CLIENT_SECRET=

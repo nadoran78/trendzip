@@ -1,11 +1,15 @@
 const OPERATIONS_API_KEY_HEADER = "X-Media-Operations-Key";
+const RETRYABLE_STATUSES = new Set([408, 500, 502, 503, 504]);
 
 export class TrendzipApiError extends Error {
-  constructor(message, { status, code } = {}) {
+  constructor(message, { status, code, method, path, attempts } = {}) {
     super(message);
     this.name = "TrendzipApiError";
     this.status = status;
     this.code = code;
+    this.method = method;
+    this.path = path;
+    this.attempts = attempts;
   }
 }
 
@@ -36,6 +40,8 @@ export function createTrendzipApiClient({
   cloudflareAccess = null,
   timeoutMs = 15_000,
   fetchImpl = globalThis.fetch,
+  retryDelayMs = 1000,
+  sleepImpl = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 }) {
   if (typeof fetchImpl !== "function") {
     throw new Error("A fetch implementation is required.");
@@ -53,22 +59,54 @@ export function createTrendzipApiClient({
     }
     if (operations) headers.set(OPERATIONS_API_KEY_HEADER, mediaOperationsApiKey);
 
-    const response = await fetchImpl(url, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    const payload = await readJson(response);
+    const maximumAttempts = method === "GET" ? 2 : 1;
+    for (let attempt = 1; attempt <= maximumAttempts; attempt += 1) {
+      const signal = AbortSignal.timeout(timeoutMs);
+      try {
+        const response = await fetchImpl(url, {
+          method,
+          headers,
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal,
+        });
+        if (RETRYABLE_STATUSES.has(response.status) && attempt < maximumAttempts) {
+          await response.body?.cancel();
+          await sleepImpl(retryDelayMs);
+          continue;
+        }
+        const payload = await readJson(response);
 
-    if (!response.ok || payload?.success !== true || payload.data === null || payload.data === undefined) {
-      throw new TrendzipApiError(
-        payload?.error?.message ?? `Trendzip API request failed. status=${response.status}`,
-        { status: response.status, code: payload?.error?.code },
-      );
+        if (!response.ok || payload?.success !== true || payload.data === null || payload.data === undefined) {
+          throw new TrendzipApiError(
+            payload?.error?.message ?? `Trendzip API request failed. status=${response.status}`,
+            { status: response.status, code: payload?.error?.code },
+          );
+        }
+
+        return payload.data;
+      } catch (error) {
+        const timedOut = error?.name === "TimeoutError" ||
+          (signal.aborted && signal.reason?.name === "TimeoutError");
+        const networkFailure = error instanceof TypeError && error.message === "fetch failed";
+        const retryable = timedOut || networkFailure || RETRYABLE_STATUSES.has(error?.status);
+        if (retryable && attempt < maximumAttempts) {
+          await sleepImpl(retryDelayMs);
+          continue;
+        }
+        if (error instanceof TrendzipApiError) {
+          error.message = `${method} ${path} failed after ${attempt} attempt(s): ${error.message}`;
+          Object.assign(error, { method, path, attempts: attempt });
+          throw error;
+        }
+        if (timedOut || networkFailure) {
+          throw new TrendzipApiError(
+            `${method} ${path} ${timedOut ? `timed out (${timeoutMs}ms per attempt)` : "could not connect"} after ${attempt} attempt(s). Check the API connection or increase MEDIA_REQUEST_TIMEOUT_MS.`,
+            { code: timedOut ? "REQUEST_TIMEOUT" : "NETWORK_ERROR", method, path, attempts: attempt },
+          );
+        }
+        throw error;
+      }
     }
-
-    return payload.data;
   }
 
   return Object.freeze({

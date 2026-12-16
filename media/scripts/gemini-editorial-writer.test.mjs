@@ -76,6 +76,21 @@ test("writer prompt contains only the verified editorial brief contract", () => 
   assert.doesNotMatch(prompt, /최근 제작 이력:/);
 });
 
+test("writer prompt requires a researched cast member when available", () => {
+  const prompt = buildEditorialWriterPrompt({
+    ...editorialBrief,
+    castResearch: {
+      status: "FOUND",
+      castMembers: [{ name: "현빈", sources: [{ title: "공식", url: "https://example.com" }] }],
+      sources: [{ title: "공식", url: "https://example.com" }],
+    },
+  });
+
+  assert.match(prompt, /castResearch는 출연진 보조 조사 결과/);
+  assert.match(prompt, /summary와 narration\.overview/);
+  assert.match(prompt, /현빈/);
+});
+
 test("writer returns a plan whose claims reference verified facts", async () => {
   let requestBody;
   const writer = createWriter(async (url, init) => {
