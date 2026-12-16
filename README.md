@@ -41,6 +41,8 @@ Trendzip의 서비스명은 **MZ 따라잡기**입니다. 한국 YouTube 인기 
 - **관련 콘텐츠 탐색**: 키워드와 연결된 영상 및 함께 살펴볼 키워드로 이동할 수 있습니다.
 - **PWA 지원**: 모바일 홈 화면에 설치할 수 있으며 네트워크가 끊기면 전용 오프라인 상태를 제공합니다.
 - **자동 수집**: 스케줄러가 외부 API 수집, 점수 산정, 설명 생성, 피드 교체와 캐시 무효화를 수행합니다.
+- **앱인토스**: Toss WebView에서도 피드·랭킹·키워드 상세를 탐색하고 공식 YouTube iframe으로 영상을 재생합니다.
+- **운영 숏폼 제작**: 최근 주제를 제외한 후보로 대본·음성·세로 영상을 만들고, 사람이 검수한 결과만 수동 게시합니다.
 
 ## Data Pipeline
 
@@ -66,7 +68,10 @@ TEEN과 TWENTY는 같은 후보 집합에서 시작하지만 검색 점수, 순�
 ```mermaid
 flowchart LR
     Browser[Browser] --> Next[Next.js]
-    Next -->|REST| Cloudflare[Cloudflare Tunnel]
+    Toss[Apps in Toss WebView] --> Worker[Cloudflare Worker BFF]
+    Next -->|REST · Service Token| Access[Cloudflare Access]
+    Worker -->|REST · Service Token| Access
+    Access --> Cloudflare[Cloudflare Tunnel]
     Cloudflare --> Caddy[Caddy]
     Caddy --> Spring[Spring Boot]
 
@@ -86,17 +91,22 @@ flowchart LR
 
 백엔드, PostgreSQL과 Redis는 Mac mini의 Docker Compose에서 프로젝트 단위로 실행됩니다. Cloudflare Tunnel과 Caddy가 공개 API 요청을 백엔드 컨테이너로 전달하며, 백엔드 Docker 이미지는 GHCR을 통해 배포합니다. Next.js 프론트엔드는 Vercel에 배포되어 `trendzip.nadoran.com`에서 서비스됩니다.
 
+Next.js 서버와 앱인토스 전용 Worker는 각각 Cloudflare Access Service Token으로 원본 API에 접근합니다. 앱인토스 WebView는 `app-api-trendzip.nadoran.com`의 Worker BFF를 통해 허용된 읽기 API만 호출하며, 앱 번들에는 Service Token을 포함하지 않습니다. 로컬 실행과 운영 경계는 [앱인토스 README](apps-in-toss/README.md)와 [Worker README](workers/appintoss-bff/README.md)를 따릅니다.
+
 ## Tech Stack
 
 | Area | Technologies |
 |---|---|
-| Frontend | Next.js 16.2, React 19.2, TypeScript 5.9, Tailwind CSS 4.3 |
+| Frontend | Next.js 16.3, React 19.2, TypeScript 5.9, Tailwind CSS 4.3 |
+| Apps in Toss | WebView SDK 3.1, React 19.2, Vite, TypeScript |
+| Worker BFF | Cloudflare Workers, TypeScript, Wrangler |
+| Media | Remotion, React, Gemini TTS, ffprobe |
 | Backend | Kotlin 2.2, Spring Boot 3.5, Java 17 |
 | Persistence | Spring Data JPA, jOOQ, Flyway |
 | Data | PostgreSQL 16, Redis 7 |
 | External API | YouTube Data API v3, Naver DataLab, Gemini 3.1 Flash-Lite |
-| Infra | Vercel, Docker Compose, GHCR, Cloudflare Tunnel, Caddy, Mac mini |
-| Quality | Gradle Test, ktlint, ESLint, TypeScript, Gitleaks, GitHub Actions |
+| Infra | Vercel, Cloudflare Workers, Docker Compose, GHCR, Cloudflare Access·Tunnel, Caddy, Mac mini |
+| Quality | Gradle Test, ktlint, ESLint, Oxlint, TypeScript, Node Test, Vitest, Gitleaks, GitHub Actions |
 
 ## Repository Structure
 
@@ -105,13 +115,15 @@ trendzip/
 ├── .github/workflows/       # CI workflow
 ├── backend/                 # Kotlin + Spring Boot API and scheduler
 ├── frontend/                # Next.js App Router web application
+├── apps-in-toss/            # Apps in Toss WebView application
+├── workers/appintoss-bff/   # Read-only API gateway for Apps in Toss
 ├── media/                   # Remotion short-form draft, TTS, rendering and review tools
 ├── docker/                  # Local PostgreSQL initialization
 ├── infra/                   # Shared Mac mini reverse proxy configuration
 ├── design/                  # Confirmed screen designs
 ├── docs/                    # Business, status, convention and operations docs
 ├── dev/                     # Context, verification and secret scan commands
-├── scripts/ops/             # Backend image build and manual deployment
+├── scripts/ops/             # Backend deployment and short-form generation/review
 ├── docker-compose.yml       # Local PostgreSQL and Redis
 └── docker-compose.prod.yml  # Production backend stack
 ```
@@ -162,6 +174,8 @@ npm run dev
 - Backend production: [`backend/.env.prod.example`](backend/.env.prod.example)
 - Frontend: [`frontend/.env.example`](frontend/.env.example)
 - Media operations: [`media/.env.example`](media/.env.example)
+- Apps in Toss: [`apps-in-toss/.env.example`](apps-in-toss/.env.example)
+- Worker local: [`workers/appintoss-bff/.dev.vars.example`](workers/appintoss-bff/.dev.vars.example)
 
 주요 외부 연동 값은 다음과 같습니다.
 
@@ -216,23 +230,19 @@ GitHub Actions는 pull request와 `develop` push에서 Gitleaks 검사를 먼저
 
 ## Project Status
 
-현재 랜딩, 세대별 피드, 트렌드 랭킹과 키워드 상세의 핵심 사용자 흐름이 구현되어 있습니다. 백엔드는 Mac mini 운영 환경에 수동 배포되어 있으며, 프론트엔드는 Vercel을 통해 [trendzip.nadoran.com](https://trendzip.nadoran.com)에서 제공됩니다.
+랜딩, 세대별 피드, 트렌드 랭킹과 키워드 상세의 핵심 사용자 흐름이 공개되어 있습니다. 백엔드는 Mac mini 운영 환경에 수동 배포되어 있으며, 프론트엔드는 Vercel을 통해 [trendzip.nadoran.com](https://trendzip.nadoran.com)에서 제공됩니다. 앱인토스 WebView도 Worker BFF 기반 탐색·공식 YouTube iframe 재생과 피드 광고를 연결해 출시했습니다.
 
-다음 우선순위는 다음과 같습니다.
+첫 숏폼은 운영 등록·사람 승인 후 YouTube에 수동 게시했습니다. 최근 주제 제외·ID 지정 생성·조회 타임아웃 보정과 작품형 출연진 조사·대본 개선도 반영되어 있습니다. 업로드·발행 자동화는 실제 게시 결과를 관찰한 뒤 별도 작업으로 검토합니다.
 
-1. 첫 운영 숏폼 검수본의 운영 등록과 사람 승인
-2. 승인된 숏폼의 YouTube 수동 업로드·공개 운영 검증
-3. 검증된 업로드·발행 흐름 자동화
-4. OpenAPI 기반 frontend 타입 계약 자동화
-5. 핵심 사용자 흐름 E2E 테스트
-
-세부 구현 현황과 알려진 제약은 [`docs/project-status.md`](docs/project-status.md)에서 관리합니다.
+세부 구현 현황과 알려진 제약은 [프로젝트 현재 상태](docs/project-status.md), 활성 작업과 다음 우선순위는 [작업 목록](docs/work-items.md)에서 관리합니다.
 
 ## Documentation
 
 - [비즈니스와 데이터 흐름](docs/business-flow.md)
 - [프로젝트 현재 상태](docs/project-status.md)
 - [현재 작업과 우선순위](docs/work-items.md)
+- [앱인토스 실행·번들 안내](apps-in-toss/README.md)
+- [앱인토스 Worker BFF 실행·운영 경계](workers/appintoss-bff/README.md)
 - [백엔드 구현 컨벤션](docs/backend-convention.md)
 - [CI와 비밀정보 관리](docs/ci-and-secret-management.md)
 - [키워드 기반 숏폼 기술 스파이크](docs/media-shortform-spike.md)
