@@ -166,6 +166,39 @@ npm run dev
 - Backend: [http://localhost:8080/api/health](http://localhost:8080/api/health)
 - Swagger UI: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 
+## Short-form Operations
+
+최초 실행 시 저장소 루트에서 미디어 의존성과 환경변수 파일을 준비합니다. 기존 `.env.local`은 유지합니다.
+
+```bash
+cd media
+npm ci
+cp -n .env.example .env.local
+cd ..
+```
+
+`media/.env.local`의 `TRENDZIP_API_BASE_URL`, `MEDIA_OPERATIONS_API_KEY`, `GEMINI_API_KEY`를 설정합니다. Cloudflare Access로 보호된 API를 사용할 때는 `CLOUDFLARE_ACCESS_CLIENT_ID`와 `CLOUDFLARE_ACCESS_CLIENT_SECRET`도 함께 설정합니다.
+
+저장소 루트에서 후보 조회 → 생성 → 전체 영상 확인 → 사람 검수 순서로 진행합니다.
+
+```bash
+# 후보와 최근 주제 제외 사유 조회: Gemini 호출·DRAFT 예약 없음
+./scripts/ops/list-shortform-candidates.sh
+
+# 적격 후보에서 자동 선정해 새 DRAFT·음성·영상 생성
+./scripts/ops/generate-shortform.sh
+
+# 또는 목록에서 eligible=true인 특정 ID를 지정해 생성
+./scripts/ops/generate-shortform.sh --keyword-id 101
+
+# 생성된 전체 영상을 확인한 뒤 등록·검수 결정 기록
+./scripts/ops/review-shortform.sh
+```
+
+최근 30일 활성 주제는 선정 전에 제외하며 적격 후보가 없으면 생성하지 않고 보류합니다. 작품형 후보에는 출연진 보조 조사와 대본 반영이 적용됩니다. 생성은 Gemini 호출 비용과 운영 DRAFT 예약을 수반하며, 검수 스크립트는 확인한 영상의 등록·사람 결정을 기록합니다. 승인된 동일 MP4를 운영자가 YouTube에 수동 업로드·공개합니다.
+
+ID 지정·dry-run·타임아웃 설정, 기존 manifest 재사용과 단계별 비용 경계는 [미디어 운영 안내](media/README.md)를 따릅니다.
+
 ## Environment Variables
 
 실제 환경변수 파일은 Git에 커밋하지 않습니다. 전체 목록과 기본값은 다음 example 파일에서 확인할 수 있습니다.
@@ -245,6 +278,7 @@ GitHub Actions는 pull request와 `develop` push에서 Gitleaks 검사를 먼저
 - [앱인토스 Worker BFF 실행·운영 경계](workers/appintoss-bff/README.md)
 - [백엔드 구현 컨벤션](docs/backend-convention.md)
 - [CI와 비밀정보 관리](docs/ci-and-secret-management.md)
+- [숏폼 생성·검수 운영 안내](media/README.md)
 - [키워드 기반 숏폼 기술 스파이크](docs/media-shortform-spike.md)
 - [숏폼 TTS 및 오디오 동기화 기술 스파이크](docs/media-tts-spike.md)
 - [숏폼 선정·편집·발행 정책](docs/media-publishing-policy.md)
