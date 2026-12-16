@@ -94,7 +94,7 @@ MEDIA-004는 운영 API에서 10대·20대 키워드와 최근 30일 제작 이�
 
 2차 Gemini 작성기는 이 Brief만 입력받아 문안을 작성한다. 보조 조사가 성공하면 summary와 overview에 확인된 배우 한 명 이상을 포함하고, 실패·미확인·미적용이면 출연진 없이 기존 초안을 그대로 생성한다. 검색 장애·빈 결과·출처 없는 이름은 후보 제외나 예약 실패가 아니라 각각 `CAST_RESEARCH_UNAVAILABLE`, `CAST_RESEARCH_NO_RESULT`, `CAST_RESEARCH_UNGROUNDED` 검수 경고로 남긴다. 작성 결과의 이유는 2~3개이며 렌더 입력도 같은 범위를 허용한다. 작성 결과는 길이, 근거 ID, 내부 지표·세대 반응 주장, 근거 없는 수치와 긍정·부정 반응 단정을 검사한다. 계약 위반만 한 번 보정하며 HTTP 오류나 최종 검증 실패 시 기존 결정적 composer 결과를 fallback으로 사용하고 검토 경고를 남긴다.
 
-현재 브랜치에는 MEDIA-008의 출연진 조사·대본 반영과 MEDIA-009의 최근 주제 사전 제외·ID 지정·타임아웃 보정이 함께 적용된다. 실행 순서는 후보 제한 병렬 조회 → 최근 주제 제외·ID 지정 → Gemini 선정 → 선택된 작품 출연진 조사 → Brief·대본 작성이다. 사전 검사에서 보류되면 출연진 조사도 호출하지 않는다. 새로 생성하는 초안부터 적용되며, 이미 예약된 manifest나 렌더 실행은 원래 문안을 유지한다.
+운영 생성 파이프라인에는 출연진 조사·대본 반영과 최근 주제 사전 제외·ID 지정·타임아웃 보정이 함께 적용된다. 실행 순서는 후보 제한 병렬 조회 → 최근 주제 제외·ID 지정 → Gemini 선정 → 선택된 작품 출연진 조사 → Brief·대본 작성이다. 사전 검사에서 보류되면 출연진 조사도 호출하지 않는다. 새로 생성하는 초안부터 적용되며, 이미 예약된 manifest나 렌더 실행은 원래 문안을 유지한다.
 
 `media/.env.local`에 다음 값을 설정한다. Cloudflare Access가 API를 보호하는 운영 환경에서는 service token 두 값도 함께 설정한다. 실제 키, 토큰과 운영 API 인증값은 Git에 커밋하지 않는다.
 
@@ -236,7 +236,7 @@ npm run render:public-candidate -- \
 npm run draft:register -- out/operational-renders/<content-id>/<run-directory>
 ```
 
-개별 CLI를 직접 사용할 때도 `video.mp4` 전체와 대표 장면을 먼저 확인한다. `1.3x` 음성의 발음·속도·음량, 장면 전환·자막 싱크·겹침, 두 이유와 근거, CTA와 AI 제작 보조 공개를 모두 확인하기 전에는 등록과 결정을 기록하지 않는다.
+개별 CLI를 직접 사용할 때도 `video.mp4` 전체와 대표 장면을 먼저 확인한다. `1.3x` 음성의 발음·속도·음량, 장면 전환·자막 싱크·겹침, 2~3개 이유와 근거, CTA와 AI 제작 보조 공개를 모두 확인하기 전에는 등록과 결정을 기록하지 않는다.
 
 ```bash
 npm run draft:review -- out/operational-renders/<content-id>/<run-directory> \

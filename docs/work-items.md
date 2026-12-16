@@ -153,6 +153,15 @@
 
 ## 최근 완료
 
+### DOCS-001 README 최신화
+
+- 상태: DONE
+- 브랜치: `codex/docs-001-readme-refresh`
+- 완료일: 2026-12-16
+- 결과: 루트의 서비스 구조·아키텍처·기술 표·게시 완료 상태와 숏폼 운영 진입점을 최신화했다. 미디어 검수 문구, 앱인토스·Worker의 최초 설치와 quick/full 검증 범위를 맞춘 세 문서 커밋을 develop에 병합했다.
+- 검증: README 4개의 로컬 링크·이미지 35개, placeholder 치환 후 bash 예제 38개 문법, 운영 쉘 도움말·실제 설정 대조를 통과했다. 병합 결과에서도 README 동일성·맥락·diff·전체 Git 이력 Gitleaks 검사를 통과했다.
+- 운영 메모: README와 작업 문서만 변경했다. 런타임 테스트·build·실제 생성 API·배포·원격 push는 실행하지 않았다.
+
 ### MEDIA-009 숏폼 후보 재선정과 명시 선택
 
 - 상태: DONE
@@ -189,12 +198,3 @@
 - 결과: 앱인토스 WebView를 Worker BFF 기반 실제 피드·랭킹·키워드 상세 탐색으로 교체하고, 공식 YouTube iframe 재생·내부 탐색·로딩·오류·빈 상태와 history 기반 뒤로 가기를 구현했다.
 - 운영 검증: Worker BFF의 QR Origin CORS와 세 읽기 API를 확인했으며, 테스트 번들 `20260905-10`에서 iOS 토스 앱의 그래프 원형 마커·tap tooltip, 영상 닫기 후 스크롤 복귀를 확인했다.
 - 검증: 앱인토스 lint·typecheck·단위 테스트 19건·`.ait` bundle build, `./dev/verify --quick`, staged Gitleaks를 통과했다.
-
-### APPINTOSS-002 Cloudflare Worker BFF
-
-- 상태: DONE
-- 브랜치: `codex/appintoss-002-worker-bff`
-- 완료일: 2026-09-03
-- 결과: 앱인토스 전용 Cloudflare Worker BFF를 `app-api-trendzip.nadoran.com`에 배포하고, Worker 전용 Access Service Token·`Service Auth` 정책·CORS·allowlist·30초 캐시를 구성했다.
-- 운영 검증: 운영·QR Origin의 세 허용 읽기 API `200`, preflight `204`, 비허용 Origin CORS 미반환, 비허용 메서드 `405`, 원본 API 직접 접근 `401`을 확인했다.
-- 검증: Worker 타입 검사·단위 테스트 9건, Wrangler dry-run, 로컬 CORS 검증, `./dev/verify --quick`, Gitleaks를 통과했다.
