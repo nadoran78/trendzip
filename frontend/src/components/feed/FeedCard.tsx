@@ -3,6 +3,7 @@
 import { Eye, ImageOff, Play } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 
 import { trackAnalyticsEvent } from "@/lib/analytics/events";
 import { getGenerationBySlug } from "@/lib/generation";
@@ -55,22 +56,11 @@ export function FeedCard({
         className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00e5ff]"
       >
         <div className="relative aspect-video w-full overflow-hidden bg-[#111]">
-          {video.thumbnailUrl ? (
-            <Image
-              src={video.thumbnailUrl}
-              alt=""
-              fill
-              sizes="(max-width: 430px) 100vw, 430px"
-              className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-              priority={priority}
-              loading={priority ? "eager" : "lazy"}
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center text-white/25">
-              <ImageOff aria-hidden="true" size={36} strokeWidth={1.5} />
-              <span className="sr-only">썸네일 없음</span>
-            </div>
-          )}
+          <FeedThumbnail
+            key={video.thumbnailUrl}
+            video={video}
+            priority={priority}
+          />
 
           <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10" />
 
@@ -157,6 +147,41 @@ export function FeedCard({
         </div>
       </div>
     </article>
+  );
+}
+
+function FeedThumbnail({
+  video,
+  priority,
+}: Pick<FeedCardProps, "video" | "priority">) {
+  const [attempt, setAttempt] = useState(0);
+  const filename = ["hqdefault.jpg", "mqdefault.jpg"][attempt];
+
+  if (!video.thumbnailUrl || !filename || !/^[\w-]{11}$/.test(video.videoId)) {
+    return (
+      <div className="flex h-full items-center justify-center text-white/25">
+        <ImageOff aria-hidden="true" size={36} strokeWidth={1.5} />
+        <span className="sr-only">썸네일 없음</span>
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      key={filename}
+      src={`https://i.ytimg.com/vi/${video.videoId}/${filename}`}
+      unoptimized
+      alt=""
+      fill
+      className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+      priority={priority}
+      loading={priority ? "eager" : "lazy"}
+      onLoad={({ currentTarget }) => {
+        // YouTube can return a decodable 120px placeholder even on HTTP 404.
+        if (currentTarget.naturalWidth <= 120) setAttempt(attempt + 1);
+      }}
+      onError={() => setAttempt(attempt + 1)}
+    />
   );
 }
 
