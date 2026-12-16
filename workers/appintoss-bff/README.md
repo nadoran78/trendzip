@@ -20,9 +20,12 @@ Apps in Toss WebView
 
 ## 로컬 실행
 
+Node.js 24 환경에서 저장소 루트부터 실행한다. 환경변수 파일이 이미 있으면 기존 값을 유지한다.
+
 ```bash
 cd workers/appintoss-bff
-cp .dev.vars.example .dev.vars
+npm ci
+cp -n .dev.vars.example .dev.vars
 # .dev.vars에 Worker 전용 Cloudflare Access Service Token 값을 입력
 npm run dev
 ```

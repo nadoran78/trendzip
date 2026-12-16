@@ -240,17 +240,29 @@ API_BASE_URL=
 
 ## Verification
 
-DB 없이 문서, diff, backend ktlint, frontend lint·타입과 media 타입을 빠르게 검사합니다.
+먼저 `frontend/`, `media/`, `apps-in-toss/`, `workers/appintoss-bff/`에서 각각 `npm ci`로 의존성을 설치합니다. 기본 검증은 DB 없이 실행하는 quick 모드입니다.
 
 ```bash
 ./dev/verify
+./dev/verify --quick
 ```
 
-PostgreSQL, Flyway, jOOQ, backend test·build, frontend production build와 media 타입을 모두 검사합니다.
+full 모드는 로컬 PostgreSQL을 시작하고 테스트 DB를 준비한 뒤 backend 전체 검증과 frontend production build, 앱인토스 `.ait` 번들 생성을 추가합니다. 검증 후에도 개발용 컨테이너는 종료하지 않습니다.
 
 ```bash
 ./dev/verify --full
 ```
+
+| 대상 | quick | full |
+|---|---|---|
+| 공통 | 프로젝트 맥락·브랜치 연결, staged·unstaged diff 검사 | 동일 |
+| Backend | ktlint | Flyway·jOOQ, 테스트·build |
+| Frontend | ESLint·타입 검사 | 동일 + production build |
+| Media | 타입 검사·테스트 | 동일 |
+| Worker BFF | 타입 검사·테스트 | 동일 |
+| Apps in Toss | Oxlint·타입 검사·테스트 | 동일 + `.ait` 번들 build |
+
+위 검증 명령은 운영 숏폼 생성·예약·등록·검수를 실행하지 않습니다. 검사 구현은 [`dev/verify`](dev/verify), CI와 비밀정보 관리 기준은 [별도 운영 문서](docs/ci-and-secret-management.md)를 따릅니다.
 
 비밀정보는 커밋 전 staged 변경과 전체 Git 이력을 각각 검사합니다.
 
