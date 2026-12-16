@@ -46,28 +46,6 @@ jobs:
             fi
           done
 
-      - name: Check Vercel API access
-        run: |
-          node --input-type=module <<'JS'
-          const { VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID } = process.env;
-          const team = encodeURIComponent(VERCEL_ORG_ID);
-          const project = encodeURIComponent(VERCEL_PROJECT_ID);
-          for (const [label, path] of [
-            ['user', '/v2/user'],
-            ['team', '/v2/teams/' + team],
-            ['project', '/v9/projects/' + project + '?teamId=' + team],
-          ]) {
-            const res = await fetch('https://api.vercel.com' + path, {
-              headers: { Authorization: 'Bearer ' + VERCEL_TOKEN },
-              redirect: 'error',
-              signal: AbortSignal.timeout(15000),
-            });
-            const { error } = await res.json().catch(() => ({}));
-            console.log(label, res.status, 'invalidToken', error?.invalidToken === true, 'missingToken', error?.missingToken === true);
-            if (label === 'project' && !res.ok) process.exitCode = 1;
-          }
-          JS
-
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
